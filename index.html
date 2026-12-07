@@ -11,7 +11,7 @@
 <meta charset="utf-8">
 <script>
 /* ▼▼▼ TEMPEL DISINI: URL Web App Code.gs (ganti tulisan TEMPEL DISINI di antara tanda kutip) ▼▼▼ */
-const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbzdWuBWwTzFSVrw1UOVPksWGVdDuT0zCk-Xm4YENohEaXq1i3nTRtxGURLTcSNzgpOe/exec';
+const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbxOqjRV4XjpJ2yFljva2KVUs5z9Uy4lPqVcg4-b2CaahPbpEh75fqWIlsKS5DKiHA4b/exec';
 /* ▲▲▲ Hanya diperlukan bila index.html dibuka di luar Apps Script (hosting sendiri / file lokal) ▲▲▲ */
 (function(){
   if (window.google && window.google.script && window.google.script.run) return; // sudah berjalan di dalam Apps Script
@@ -467,56 +467,163 @@ function dalamPoligon(h, x, y){
   for (let i = 0, j = h.length - 1; i < h.length; j = i++) if (((h[i][1] > y) !== (h[j][1] > y)) && (x < (h[j][0] - h[i][0]) * (y - h[i][1]) / (h[j][1] - h[i][1]) + h[i][0])) c = !c;
   return c;
 }
-/* seberapa banyak sisi kandidat didukung tepi nyata pada gambar (0..1) */
-function dukunganTepi(q, gm, W, H, thr){
-  let ok = 0, tot = 0;
-  for (let k = 0; k < 4; k++){
-    const a = q[k], b = q[(k + 1) % 4];
-    for (let t = 1; t <= 14; t++){
-      const u = t / 15, x = Math.round(a[0] + (b[0] - a[0]) * u), y = Math.round(a[1] + (b[1] - a[1]) * u); let m = 0;
-      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++){ const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H) m = Math.max(m, gm[yy * W + xx]); }
-      tot++; if (m > thr) ok++;
+/* ---- konteks gambar: warna terhaluskan, gradien warna, peta tepi tipis ---- */
+function konteksGambar(d, W, H, peka){
+  const N = W * H, sm = [0, 1, 2].map(c => { const a = new Float32Array(N); for (let i = 0; i < N; i++) a[i] = d[i * 4 + c]; return boxBlur(a, W, H, 1); });
+  const gx = new Float32Array(N), gy = new Float32Array(N), mg = new Float32Array(N);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++){
+    const i = y * W + x; let bm = 0, bx = 0, by = 0;
+    for (let c = 0; c < 3; c++){
+      const a = sm[c], sx = (a[i - W + 1] + 2 * a[i + 1] + a[i + W + 1]) - (a[i - W - 1] + 2 * a[i - 1] + a[i + W - 1]), sy = (a[i + W - 1] + 2 * a[i + W] + a[i + W + 1]) - (a[i - W - 1] + 2 * a[i - W] + a[i - W + 1]), m = sx * sx + sy * sy;
+      if (m > bm){ bm = m; bx = sx; by = sy; }
+    }
+    gx[i] = bx; gy[i] = by; mg[i] = Math.sqrt(bm) / 4;
+  }
+  const nm = new Float32Array(N), hist = new Float32Array(256); let nz = 0;
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++){
+    const i = y * W + x, m = mg[i]; if (m < 4) continue;
+    const ax = Math.abs(gx[i]), ay = Math.abs(gy[i]); let a, b;
+    if (ay <= ax * .4142){ a = mg[i - 1]; b = mg[i + 1]; } else if (ay >= ax * 2.4142){ a = mg[i - W]; b = mg[i + W]; }
+    else if ((gx[i] > 0) === (gy[i] > 0)){ a = mg[i - W - 1]; b = mg[i + W + 1]; } else { a = mg[i - W + 1]; b = mg[i + W - 1]; }
+    if (m >= a && m >= b){ nm[i] = m; hist[Math.min(255, m | 0)]++; nz++; }
+  }
+  let cum = 0, hi = 14; for (let v = 0; v < 256; v++){ cum += hist[v]; if (cum >= (peka ? .7 : .88) * nz){ hi = v; break; } }
+  hi = Math.max(peka ? 8 : 14, Math.min(120, hi)); const lo = Math.max(peka ? 4 : 7, .45 * hi), E = new Uint8Array(N), st = new Int32Array(N); let sp = 0;
+  for (let i = 0; i < N; i++) if (nm[i] >= hi){ E[i] = 1; st[sp++] = i; }
+  while (sp){
+    const p = st[--sp], x = p % W, y = (p / W) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++){ const xx = x + dx, yy = y + dy; if (xx < 1 || yy < 1 || xx >= W - 1 || yy >= H - 1) continue; const j = yy * W + xx; if (!E[j] && nm[j] >= lo){ E[j] = 1; st[sp++] = j; } }
+  }
+  return { W, H, sm, gx, gy, E, kon: peka ? 9 : 14 };
+}
+/* transformasi Hough: garis lurus dari tepi, hanya sudut searah gradien (lebih cepat dan bersih) */
+function garisHough(ctx, maxN){
+  const { W, H, E, gx, gy } = ctx, nT = 90, step = Math.PI / nT, diag = Math.hypot(W, H), nR = Math.ceil(2 * diag) + 3, acc = new Int32Array(nT * nR), cs = [], sn = [];
+  for (let t = 0; t < nT; t++){ cs.push(Math.cos(t * step)); sn.push(Math.sin(t * step)); }
+  for (let i = 0; i < W * H; i++){
+    if (!E[i]) continue; const x = i % W, y = (i / W) | 0; let th = Math.atan2(gy[i], gx[i]); if (th < 0) th += Math.PI; if (th >= Math.PI) th -= Math.PI;
+    const tc = Math.round(th / step);
+    for (let dt = -3; dt <= 3; dt++){
+      let t = tc + dt; if (t < 0) t += nT; else if (t >= nT) t -= nT;
+      const r = Math.round(x * cs[t] + y * sn[t] + diag) + 1; acc[t * nR + r]++;
     }
   }
-  return ok / tot;
+  const vmin = Math.max(14, .16 * Math.min(W, H)), pk = [];
+  for (let t = 0; t < nT; t++) for (let r = 5; r < nR - 5; r++){
+    const v = acc[t * nR + r]; if (v < vmin) continue; let ok = true;
+    for (let dt = -3; dt <= 3 && ok; dt++){ const t2 = t + dt; if (t2 < 0 || t2 >= nT) continue; for (let dr = -3; dr <= 3; dr++){ const w = acc[t2 * nR + r + dr]; if (w > v || (w === v && (dt < 0 || (dt === 0 && dr < 0)))){ ok = false; break; } } }
+    if (ok) pk.push({ v, th: t * step, rho: r - 1 - diag });
+  }
+  pk.sort((a, b) => b.v - a.v); const cand = [];
+  for (const p of pk){
+    p.nx = Math.cos(p.th); p.ny = Math.sin(p.th);
+    if (cand.some(q => { const dot = q.nx * p.nx + q.ny * p.ny; return Math.abs(dot) > .9976 && Math.abs(q.rho - (dot < 0 ? -p.rho : p.rho)) < 3.5; })) continue;
+    cand.push(p); if (cand.length >= 70) break;
+  }
+  /* buang garis di dalam kertas (baris teks, garis tabel): warna di kedua sisinya sama, jadi kontras rendah */
+  const edges = []; for (let i = 0; i < W * H; i++) if (E[i]) edges.push(i);
+  const rc = (x, y, c) => ctx.sm[c][Math.max(0, Math.min(H - 1, Math.round(y))) * W + Math.max(0, Math.min(W - 1, Math.round(x)))];
+  for (const l of cand){
+    let n = 0, ok = 0;
+    for (const i of edges){
+      const x = i % W, y = (i / W) | 0, dd = x * l.nx + y * l.ny - l.rho; if (Math.abs(dd) > 1.5) continue;
+      const gm = Math.hypot(gx[i], gy[i]) || 1; if (Math.abs(gx[i] * l.nx + gy[i] * l.ny) / gm < .8) continue; n++;
+      let df = 0; for (let c = 0; c < 3; c++){ const a = (rc(x - l.nx * 3, y - l.ny * 3, c) + rc(x - l.nx * 6, y - l.ny * 6, c)) / 2, b = (rc(x + l.nx * 3, y + l.ny * 3, c) + rc(x + l.nx * 6, y + l.ny * 6, c)) / 2; df += (a - b) * (a - b); }
+      if (Math.sqrt(df) > ctx.kon) ok++;
+    }
+    l.fk = n ? ok / n : 0; l.sk = l.v * l.fk;
+  }
+  return cand.filter(l => l.fk >= .4).sort((a, b) => b.sk - a.sk).slice(0, maxN);
 }
-/* d: data RGBA (W x H), pref: titik pilihan [0..1] atau null.
-   Hasil: 4 titik [KiriAtas,KananAtas,KananBawah,KiriBawah] ternormalisasi, atau null.
-   Hanya objek mirip kertas (terang, tidak berwarna, bertepi jelas) yang dipilih. */
-function detectQuadData(d, W, H, pref){
+const selSudut = (a, b) => { let d = Math.abs(a - b) % Math.PI; return Math.min(d, Math.PI - d); };
+function potong(a, b){
+  const det = a.nx * b.ny - a.ny * b.nx; if (Math.abs(det) < .3) return null;
+  return [(a.rho * b.ny - b.rho * a.ny) / det, (a.nx * b.rho - b.nx * a.rho) / det];
+}
+/* nilai kandidat segi empat: harus cembung, di dalam bingkai, tepi nyata di keempat sisi, dan warna di dalam berbeda dengan di luar */
+function nilaiKandidat(q, ctx, pref){
+  const { W, H, E, gx, gy, sm, kon } = ctx, A = polyArea(q), af = A / (W * H);
+  if (af < .06 || af > .97) return 0;
+  for (const p of q) if (p[0] < -.03 * W || p[1] < -.03 * H || p[0] > 1.03 * W || p[1] > 1.03 * H) return 0;
+  let sg = 0; for (let i = 0; i < 4; i++){ const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4], z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (z === 0) return 0; if (!sg) sg = z > 0 ? 1 : -1; else if ((z > 0 ? 1 : -1) !== sg) return 0; }
+  for (let i = 0; i < 4; i++){ const c = q[i], a = q[(i + 3) % 4], b = q[(i + 1) % 4], ax = a[0] - c[0], ay = a[1] - c[1], bx = b[0] - c[0], by = b[1] - c[1]; if (Math.abs((ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1)) > .72) return 0; }
+  const cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4; let sc = 0, sk = 0, minC = 1, minK = 1;
+  const rc = (x, y, c) => sm[c][Math.max(0, Math.min(H - 1, Math.round(y))) * W + Math.max(0, Math.min(W - 1, Math.round(x)))];
+  for (let k = 0; k < 4; k++){
+    const a = q[k], b = q[(k + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); if (len < 8) return 0;
+    let nx = dy / len, ny = -dx / len; if (((a[0] + b[0]) / 2 - cx) * nx + ((a[1] + b[1]) / 2 - cy) * ny < 0){ nx = -nx; ny = -ny; }
+    const n = Math.max(12, Math.min(80, Math.round(len / 2))); let hit = 0, con = 0;
+    for (let s = 0; s < n; s++){
+      const u = .06 + .88 * s / (n - 1), x = a[0] + dx * u, y = a[1] + dy * u; let h = false;
+      for (let o = -2; o <= 2 && !h; o++){ const xx = Math.round(x + nx * o), yy = Math.round(y + ny * o); if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const i = yy * W + xx; if (E[i]){ const gm = Math.hypot(gx[i], gy[i]) || 1; if (Math.abs(gx[i] * nx + gy[i] * ny) / gm > .8) h = true; } }
+      if (h) hit++;
+      let df = 0; for (let c = 0; c < 3; c++){ const i2 = (rc(x - nx * 3, y - ny * 3, c) + rc(x - nx * 6, y - ny * 6, c)) / 2, o2 = (rc(x + nx * 3, y + ny * 3, c) + rc(x + nx * 6, y + ny * 6, c)) / 2; df += (i2 - o2) * (i2 - o2); }
+      if (Math.sqrt(df) > kon) con++;
+    }
+    const cv = hit / n, kv = con / n; sc += cv; sk += kv; minC = Math.min(minC, cv); minK = Math.min(minK, kv);
+  }
+  const mc = sc / 4, mk = sk / 4; if (minC < .4 || minK < .4 || mc < .6 || mk < .6) return 0;
+  let ang = 0; for (let i = 0; i < 4; i++){ const c = q[i], a = q[(i + 3) % 4], b = q[(i + 1) % 4], ax = a[0] - c[0], ay = a[1] - c[1], bx = b[0] - c[0], by = b[1] - c[1]; ang += 1 - Math.abs((ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1)) / .72; }
+  const dc = Math.hypot(cx - W / 2, cy - H / 2) / Math.hypot(W / 2, H / 2);
+  /* isi kandidat harus seragam seperti kertas (teks hanya sebagian kecil) dan tidak gelap atau terlalu berwarna */
+  const cols = [];
+  for (let a = 0; a < 14; a++) for (let b = 0; b < 14; b++){
+    const u = .08 + .84 * a / 13, v = .08 + .84 * b / 13, x = (1 - v) * ((1 - u) * q[0][0] + u * q[1][0]) + v * ((1 - u) * q[3][0] + u * q[2][0]), y = (1 - v) * ((1 - u) * q[0][1] + u * q[1][1]) + v * ((1 - u) * q[3][1] + u * q[2][1]);
+    cols.push([rc(x, y, 0), rc(x, y, 1), rc(x, y, 2)]);
+  }
+  const kr = cols.map(p => { const z = p[0] + p[1] + p[2] + 1; return [p[0] / z, p[1] / z]; }), mr = [0, 1].map(c => { const z = kr.map(p => p[c]).sort((p, q2) => p - q2); return z[z.length >> 1]; });
+  let near = 0; kr.forEach(p => { if (Math.abs(p[0] - mr[0]) + Math.abs(p[1] - mr[1]) < .06) near++; });
+  const nf = near / cols.length; if (nf < .62) return 0;
+  const med = [0, 1, 2].map(c => { const z = cols.map(p => p[c]).sort((p, q2) => p - q2); return z[z.length >> 1]; });
+  const lum = .299 * med[0] + .587 * med[1] + .114 * med[2], mx = Math.max(med[0], med[1], med[2]), sat = mx ? (mx - Math.min(med[0], med[1], med[2])) / mx : 0;
+  let s = Math.sqrt(af) * mc * mk * nf * (.5 + .5 * ang / 4) * (1 - .3 * dc) * (lum < 90 ? .35 : 1) * (sat > .4 ? .5 : 1);
+  if (pref && dalamPoligon(q, pref[0] * W, pref[1] * H)) s *= 3;
+  return s;
+}
+/* kandidat dari segmentasi terang dan tidak berwarna (cadangan bila garis tepi kurang jelas) */
+function kandidatWilayah(d, W, H){
   const N = W * H; let g = new Float32Array(N), sat = new Float32Array(N);
   for (let i = 0; i < N; i++){ const r = d[i*4], gg = d[i*4+1], b = d[i*4+2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); g[i] = .299 * r + .587 * gg + .114 * b; sat[i] = mx ? (mx - mn) / mx : 0; }
-  g = boxBlur(g, W, H, 2); const sb = boxBlur(sat, W, H, 2);
-  const hist = new Float32Array(256); for (let i = 0; i < N; i++) hist[Math.min(255, g[i] | 0)]++;
+  g = boxBlur(g, W, H, 2); const sb = boxBlur(sat, W, H, 2), hist = new Float32Array(256); for (let i = 0; i < N; i++) hist[Math.min(255, g[i] | 0)]++;
   let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
   let sB = 0, wB = 0, best = 0, thr = 127;
   for (let t = 0; t < 256; t++){ wB += hist[t]; if (!wB) continue; const wF = N - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best){ best = v; thr = t; } }
-  const gm = new Float32Array(N); let gsum = 0;
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++){ const i = y * W + x; gm[i] = Math.abs(g[i + 1] - g[i - 1]) + Math.abs(g[i + W] - g[i - W]); gsum += gm[i]; }
-  const gthr = Math.max(6, 1.3 * gsum / N);
-  let bq = null, bs = 0;
-  for (const [pol, useSat, bonus] of [[1, true, 1.2], [0, false, 1], [1, false, 1]]){
-    let m = new Uint8Array(N);
-    for (let i = 0; i < N; i++) m[i] = ((pol ? g[i] > thr : g[i] <= thr) && (!useSat || sb[i] < .34)) ? 1 : 0;
-    m = morph(morph(m, W, H, 1), W, H, 0);
-    const { lab, list } = labelComp(m, W, H);
+  const out = [];
+  for (const [pol, useSat] of [[1, true], [0, false], [1, false]]){
+    let m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = ((pol ? g[i] > thr : g[i] <= thr) && (!useSat || sb[i] < .34)) ? 1 : 0;
+    m = morph(morph(m, W, H, 1), W, H, 0); const { lab, list } = labelComp(m, W, H);
     for (const c of list){
-      const fr = c.area / N; if (fr < .06 || fr > .97) continue;
-      const pts = [];
+      if (c.area / N < .06) continue; const pts = [];
       for (let y = 0; y < H; y++){ let x0 = -1, x1 = -1; for (let x = 0; x < W; x++) if (lab[y * W + x] === c.id){ if (x0 < 0) x0 = x; x1 = x; } if (x0 >= 0) pts.push([x0, y], [x1 + 1, y], [x0, y + 1], [x1 + 1, y + 1]); }
-      const h = hullOf(pts); if (h.length < 4) continue;
-      const ha = polyArea(h), q = reduce4(h), qa = polyArea(q); if (qa <= 0) continue;
-      const ratio = ha / qa; if (ratio > 1.3 || !okAngles(q)) continue;
-      if (q.filter(p => p[0] < 3 || p[1] < 3 || p[0] > W - 3 || p[1] > H - 3).length >= 3) continue;
-      const es = dukunganTepi(q, gm, W, H, gthr); if (es < .3) continue;
-      const cx = q.reduce((a, p) => a + p[0], 0) / 4, cy = q.reduce((a, p) => a + p[1], 0) / 4, dc = Math.hypot(cx - W / 2, cy - H / 2) / Math.hypot(W / 2, H / 2);
-      let s = (ha / N) / (ratio * ratio * ratio) * (c.touch ? .6 : 1) * (1 - .45 * dc) * (.4 + .6 * es) * bonus;
-      if (pref && dalamPoligon(h, pref[0] * W, pref[1] * H)) s *= 4;
-      if (s > bs){ bs = s; bq = q; }
+      const h = hullOf(pts); if (h.length < 4) continue; const q = reduce4(h); if (polyArea(h) / (polyArea(q) || 1) > 1.3) continue; out.push(q);
     }
   }
-  if (!bq || bs < .05) return null;
-  return orderQuad(bq).map(p => [p[0] / W, p[1] / H]);
+  return out;
+}
+/* d: data RGBA (W x H), pref: titik pilihan [0..1] atau null. Hasil: {q:[KiriAtas,KananAtas,KananBawah,KiriBawah] ternormalisasi, skor} atau null.
+   Hanya kertas yang tepinya terlihat jelas di keempat sisi yang diterima; jika ragu, hasilnya null. */
+function cariQuadCtx(d, W, H, pref, peka){
+  const ctx = konteksGambar(d, W, H, peka), L = garisHough(ctx, 24), sepMin = .1 * Math.min(W, H), pairs = [];
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++){
+    if (selSudut(L[i].th, L[j].th) > .49) continue; const dot = L[i].nx * L[j].nx + L[i].ny * L[j].ny;
+    if (Math.abs(L[i].rho - (dot < 0 ? -L[j].rho : L[j].rho)) < sepMin) continue; pairs.push([i, j]);
+  }
+  let bq = null, bs = 0;
+  const cobaQ = (q, f) => { const s = nilaiKandidat(q, ctx, pref) * f; if (s > bs){ bs = s; bq = q; } };
+  for (let a = 0; a < pairs.length; a++) for (let b = a + 1; b < pairs.length; b++){
+    const [i, j] = pairs[a], [k, l] = pairs[b]; if (i === k || i === l || j === k || j === l) continue;
+    if (selSudut(L[i].th, L[k].th) < .96) continue;
+    const A = potong(L[i], L[k]), B = potong(L[i], L[l]), C = potong(L[j], L[l]), D = potong(L[j], L[k]); if (!A || !B || !C || !D) continue;
+    cobaQ([A, B, C, D], 1);
+  }
+  kandidatWilayah(d, W, H).forEach(q => cobaQ(q, .9));
+  return bq && bs >= .13 ? { q: bq, s: bs } : null;
+}
+/* d: data RGBA (W x H), pref: titik pilihan [0..1] atau null. Hasil: 4 titik [KiriAtas,KananAtas,KananBawah,KiriBawah] ternormalisasi (dengan properti skor), atau null.
+   Hanya kertas yang tepinya terlihat jelas di keempat sisi yang diterima; jika ragu, hasilnya null. */
+function detectQuadData(d, W, H, pref){
+  const r = cariQuadCtx(d, W, H, pref, false); if (!r) return null;
+  const o = orderQuad(r.q).map(p => [Math.max(0, Math.min(1, p[0] / W)), Math.max(0, Math.min(1, p[1] / H))]); o.skor = r.s; return o;
 }
 /* ---- penyempurnaan sudut: cocokkan garis lurus pada tiap sisi kertas ---- */
 function bil(g, W, H, x, y){
@@ -566,15 +673,15 @@ function refineQuadData(d, W, H, qn){
   return C.map(p => { const dx = mx - p[0], dy = my - p[1], l = Math.hypot(dx, dy) || 1; return [(p[0] + dx / l * 1.2) / W, (p[1] + dy / l * 1.2) / H]; });
 }
 let dtC = null, dtX = null;
-function detectQuad(src, sw, sh, W, pref){
-  const H = Math.max(30, Math.round(W * sh / sw));
+function detectQuad(src, sw, sh, L, pref){
+  const k = L / Math.max(sw, sh), W = Math.max(30, Math.round(sw * k)), H = Math.max(30, Math.round(sh * k));
   if (!dtC){ dtC = document.createElement('canvas'); dtX = dtC.getContext('2d', { willReadFrequently: true }); }
   dtC.width = W; dtC.height = H; dtX.drawImage(src, 0, 0, W, H);
   return detectQuadData(dtX.getImageData(0, 0, W, H).data, W, H, pref);
 }
 /* deteksi kasar lalu sempurnakan pada resolusi lebih tinggi */
 function cariKertas(c, pref){
-  const q = detectQuad(c, c.width, c.height, 260, pref); if (!q) return null;
+  const q = detectQuad(c, c.width, c.height, 360, pref); if (!q) return null;
   try {
     const k = Math.min(1, 900 / Math.max(c.width, c.height)), w = Math.round(c.width * k), h = Math.round(c.height * k), t = document.createElement('canvas');
     t.width = w; t.height = h; const x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, w, h);
@@ -583,7 +690,7 @@ function cariKertas(c, pref){
 }
 
 /* ===== Kamera langsung ===== */
-const cam = { stream: null, track: null, on: false, raf: 0, t: 0, q: null, raw: null, stable: 0, lost: 0, auto: true, grid: false, torch: false, cd: 0, pref: null };
+const cam = { stream: null, track: null, on: false, raf: 0, t: 0, q: null, raw: null, stable: 0, lost: 0, auto: true, grid: false, torch: false, cd: 0, pref: null, skor: 0, noq: 0 };
 const setHint = t => { const e = $('#camHint'); if (e.textContent !== t) e.textContent = t; };
 function updCamUi(){
   $('#bDone').hidden = !pages.length; $('#bDone').textContent = 'Selesai (' + pages.length + ')';
@@ -625,16 +732,16 @@ function camLoop(t){
   if (!cam.on) return; cam.raf = requestAnimationFrame(camLoop);
   if (t - cam.t < 110) return; cam.t = t;
   const v = $('#vid'); if (v.readyState < 2 || !v.videoWidth) return;
-  const r = detectQuad(v, v.videoWidth, v.videoHeight, 200, cam.pref);
+  const r = detectQuad(v, v.videoWidth, v.videoHeight, 256, cam.pref);
   if (r){
-    cam.lost = 0; cam.stable = cam.raw && quadDist(cam.raw, r) < .02 ? cam.stable + 1 : 0; cam.raw = r;
+    cam.lost = 0; cam.noq = 0; cam.skor = r.skor; cam.stable = cam.raw && quadDist(cam.raw, r) < .015 ? cam.stable + 1 : 0; cam.raw = r;
     cam.q = cam.q ? cam.q.map((p, i) => [p[0] * .55 + r[i][0] * .45, p[1] * .55 + r[i][1] * .45]) : r;
-  } else if (++cam.lost > 4){ cam.q = cam.raw = null; cam.stable = 0; }
-  if (!cam.q) setHint('Arahkan ke kertas. Ketuk kertas untuk memilih objek');
+  } else if (++cam.lost > 4){ cam.q = cam.raw = null; cam.stable = 0; cam.noq++; }
+  if (!cam.q) setHint(cam.noq > 20 ? 'Belum terdeteksi. Pastikan seluruh kertas terlihat dan warnanya beda dari alas' : 'Arahkan ke kertas. Ketuk kertas untuk memilih objek');
   else if (cam.stable >= 7) setHint(cam.auto ? 'Mengambil gambar…' : 'Siap. Ketuk tombol untuk memotret');
   else setHint('Dokumen terdeteksi. Tahan stabil');
   drawOverlay();
-  if (cam.auto && cam.q && cam.stable >= 7 && performance.now() > cam.cd) jepret();
+  if (cam.auto && cam.q && cam.stable >= 7 && cam.skor >= .25 && performance.now() > cam.cd) jepret();
 }
 function drawOverlay(){
   const c = $('#ov2'), x = c.getContext('2d'), cw = c.clientWidth, ch = c.clientHeight, v = $('#vid'), vw = v.videoWidth, vh = v.videoHeight;

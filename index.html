@@ -11,7 +11,7 @@
 <meta charset="utf-8">
 <script>
 /* ▼▼▼ TEMPEL DISINI: URL Web App Code.gs (ganti tulisan TEMPEL DISINI di antara tanda kutip) ▼▼▼ */
-const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbyEF8WEk98sX44QtUbKACmIsJeVPpzbAp3OLctISiCfBe9oDhtYobPPNxLKNDVaz4NG/exec';
+const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbzdWuBWwTzFSVrw1UOVPksWGVdDuT0zCk-Xm4YENohEaXq1i3nTRtxGURLTcSNzgpOe/exec';
 /* ▲▲▲ Hanya diperlukan bila index.html dibuka di luar Apps Script (hosting sendiri / file lokal) ▲▲▲ */
 (function(){
   if (window.google && window.google.script && window.google.script.run) return; // sudah berjalan di dalam Apps Script
@@ -183,6 +183,9 @@ label.ck input{margin-top:3px;accent-color:var(--gold)}
       <h3 style="margin-top:12px">Potong</h3>
       <div class="chips" id="cMode"><button class="chip on" data-m="persp">Perspektif</button><button class="chip" data-m="rect">Potong lurus</button></div>
       <div class="row"><button id="cAuto">Deteksi otomatis</button><button id="cReset">Seluruh foto</button></div>
+      <h3 class="tt">Hasil akhir</h3>
+      <div class="opt" style="margin-top:0"><span>Bentuk kertas</span><select id="oShape"><option value="auto">Otomatis (rasio dikoreksi, A4 atau Letter dikenali)</option><option value="a4">A4</option><option value="letter">Letter</option><option value="asli">Ikuti sisi pada foto</option></select></div>
+      <div class="opt"><label class="ck"><input type="checkbox" id="cDeskew" checked><span>Luruskan teks dan garis otomatis</span></label></div>
       <h3 class="tt">Putar dan balik</h3>
       <div class="row"><button id="tL">Putar kiri</button><button id="tR">Putar kanan</button><button id="tF">Balik</button></div>
       <h3 class="tt">Koreksi foto</h3>
@@ -191,6 +194,7 @@ label.ck input{margin-top:3px;accent-color:var(--gold)}
       <label class="sl">Saturasi <output id="vS">0</output><input type="range" id="aS" min="-100" max="100" value="0"></label>
       <label class="sl">Ketajaman <output id="vH">0</output><input type="range" id="aH" min="0" max="100" value="0"></label>
       <div class="row"><button id="aReset">Atur ulang koreksi</button></div>
+      <div class="row"><button id="cUlang">Ambil ulang gambar</button></div>
       <div class="row"><button id="cBack">Batal</button><button class="p" id="cNext">Lanjut ke filter</button></div></div>
   </div>
 </section>
@@ -204,8 +208,11 @@ label.ck input{margin-top:3px;accent-color:var(--gold)}
       <div class="chips" id="chips"><button class="chip on" data-f="magic">Warna</button><button class="chip" data-f="gray">Abu-abu</button><button class="chip" data-f="bw">Hitam putih</button><button class="chip" data-f="asli">Asli</button></div>
       <label class="sl">Kecerahan <output id="oB">0</output><input type="range" id="sB" min="-40" max="40" value="0"></label>
       <label class="sl">Kontras <output id="oC">0</output><input type="range" id="sC" min="-40" max="60" value="0"></label>
+      <label class="sl">Luruskan <output id="oK">0</output><input type="range" id="sK" min="-15" max="15" step="0.1" value="0"></label>
+      <div class="row"><button id="kAuto">Luruskan otomatis</button><button id="kNol">Reset sudut</button></div>
       <div class="row"><button id="rotL">Putar kiri</button><button id="rotR">Putar kanan</button></div>
-      <div class="row"><button id="eBack">Edit foto</button><button class="p" id="eOk">Simpan halaman</button></div></div>
+      <div class="row"><button id="eUlang">Ambil ulang</button><button id="eBack">Edit foto</button></div>
+      <div class="row"><button class="p" id="eOk">Simpan halaman</button></div></div>
   </div>
 </section>
 
@@ -319,7 +326,7 @@ function toast(t){ const e = $('#toast'); e.textContent = t; e.style.display = '
 function loading(on, t){ if (t) $('#loadTx').textContent = t; $('#load').classList.toggle('on', on); }
 function modal(html, setup){ $('#mdBox').innerHTML = html; $('#modal').classList.add('on'); setup && setup($('#mdBox')); }
 function closeModal(){ $('#modal').classList.remove('on'); }
-$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal'){ closeModal(); ulangAktif = false; } });
 
 /* ===== Beranda ===== */
 function muatDaftar(){
@@ -358,23 +365,25 @@ $('#list').onclick = e => {
 };
 
 /* ===== Ambil foto ===== */
-let batch = false, dpr = Math.min(2, window.devicePixelRatio || 1);
-function pilihSumber(){
-  modal(`<h2>Ambil dokumen</h2><p>Kamera terbuka langsung dan menandai tepi dokumen. Pada laptop, pilih Galeri untuk memilih file gambar.</p><div class="row"><button id="mCam" class="p">Kamera</button><button id="mGal">Galeri / File</button></div>`, m => {
+let batch = false, ulangAktif = false, ulangIdx = -1, dpr = Math.min(2, window.devicePixelRatio || 1);
+function pilihSumber(ulang){
+  ulangAktif = !!ulang;
+  modal(`<h2>${ulang ? 'Ambil ulang dokumen' : 'Ambil dokumen'}</h2><p>Kamera terbuka langsung dan menandai tepi dokumen. Pada laptop, pilih Galeri untuk memilih file gambar.</p><div class="row"><button id="mCam" class="p">Kamera</button><button id="mGal">Galeri / File</button></div>`, m => {
     m.querySelector('#mCam').onclick = () => { closeModal(); bukaKamera(); };
     m.querySelector('#mGal').onclick = () => { closeModal(); $('#inGal').click(); };
   });
 }
-const mulaiBaru = () => { pages = []; $('#judul').value = ''; pilihSumber(); };
+const mulaiBaru = () => { pages = []; $('#judul').value = ''; pilihSumber(false); };
+function ambilUlang(){ ulangIdx = editIdx; pilihSumber(true); }
 $('#btnScan').onclick = $('#btnScanTop').onclick = mulaiBaru;
-$('#pAdd').onclick = pilihSumber;
+$('#pAdd').onclick = () => pilihSumber(false);
 ['inCam', 'inGal'].forEach(id => $('#' + id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) muatFoto(f); });
 
 function buatCur(c, q){
   const w = c.width, h = c.height, m = .06;
   cur = { src: c, corners: q ? q.map(p => [p[0] * w, p[1] * h]) : [[w*m,h*m],[w*(1-m),h*m],[w*(1-m),h*(1-m)],[w*m,h*(1-m)]],
-          adj: { b: 0, c: 0, s: 0, sh: 0 }, mode: 'persp', f: 'magic', b: 0, c: 0, rot: 0 };
-  editIdx = -1; bukaCrop();
+          adj: { b: 0, c: 0, s: 0, sh: 0 }, mode: 'persp', shape: 'auto', sk: 0, f: 'magic', b: 0, c: 0, rot: 0 };
+  editIdx = ulangAktif ? ulangIdx : -1; ulangAktif = false; ulangIdx = -1; bukaCrop();
   toast(q ? 'Tepi dokumen terdeteksi. Sesuaikan bila perlu.' : 'Tepi dokumen tidak terdeteksi. Atur titik secara manual.');
 }
 function muatFoto(file){
@@ -384,7 +393,7 @@ function muatFoto(file){
     const k = Math.min(1, 3000 / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-    loading(false); buatCur(c, detectQuad(c, c.width, c.height, 260));
+    loading(false); buatCur(c, cariKertas(c));
   };
   img.onerror = () => { loading(false); toast('Foto tidak dapat dibuka.'); };
   img.src = url;
@@ -421,7 +430,7 @@ function labelComp(m, W, H){
     }
     list.push({ id, area, touch });
   }
-  list.sort((a, b) => b.area - a.area); return { lab, list: list.slice(0, 3) };
+  list.sort((a, b) => b.area - a.area); return { lab, list: list.slice(0, 5) };
 }
 function hullOf(P){
   P.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -453,45 +462,128 @@ function okAngles(q){
   }
   return true;
 }
-/* d: data RGBA (W x H). Hasil: 4 titik [TL,TR,BR,BL] ternormalisasi 0..1, atau null */
-function detectQuadData(d, W, H){
-  const N = W * H; let g = new Float32Array(N);
-  for (let i = 0; i < N; i++) g[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
-  g = boxBlur(g, W, H, 2);
+function dalamPoligon(h, x, y){
+  let c = false;
+  for (let i = 0, j = h.length - 1; i < h.length; j = i++) if (((h[i][1] > y) !== (h[j][1] > y)) && (x < (h[j][0] - h[i][0]) * (y - h[i][1]) / (h[j][1] - h[i][1]) + h[i][0])) c = !c;
+  return c;
+}
+/* seberapa banyak sisi kandidat didukung tepi nyata pada gambar (0..1) */
+function dukunganTepi(q, gm, W, H, thr){
+  let ok = 0, tot = 0;
+  for (let k = 0; k < 4; k++){
+    const a = q[k], b = q[(k + 1) % 4];
+    for (let t = 1; t <= 14; t++){
+      const u = t / 15, x = Math.round(a[0] + (b[0] - a[0]) * u), y = Math.round(a[1] + (b[1] - a[1]) * u); let m = 0;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++){ const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H) m = Math.max(m, gm[yy * W + xx]); }
+      tot++; if (m > thr) ok++;
+    }
+  }
+  return ok / tot;
+}
+/* d: data RGBA (W x H), pref: titik pilihan [0..1] atau null.
+   Hasil: 4 titik [KiriAtas,KananAtas,KananBawah,KiriBawah] ternormalisasi, atau null.
+   Hanya objek mirip kertas (terang, tidak berwarna, bertepi jelas) yang dipilih. */
+function detectQuadData(d, W, H, pref){
+  const N = W * H; let g = new Float32Array(N), sat = new Float32Array(N);
+  for (let i = 0; i < N; i++){ const r = d[i*4], gg = d[i*4+1], b = d[i*4+2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); g[i] = .299 * r + .587 * gg + .114 * b; sat[i] = mx ? (mx - mn) / mx : 0; }
+  g = boxBlur(g, W, H, 2); const sb = boxBlur(sat, W, H, 2);
   const hist = new Float32Array(256); for (let i = 0; i < N; i++) hist[Math.min(255, g[i] | 0)]++;
   let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
   let sB = 0, wB = 0, best = 0, thr = 127;
   for (let t = 0; t < 256; t++){ wB += hist[t]; if (!wB) continue; const wF = N - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best){ best = v; thr = t; } }
+  const gm = new Float32Array(N); let gsum = 0;
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++){ const i = y * W + x; gm[i] = Math.abs(g[i + 1] - g[i - 1]) + Math.abs(g[i + W] - g[i - W]); gsum += gm[i]; }
+  const gthr = Math.max(6, 1.3 * gsum / N);
   let bq = null, bs = 0;
-  for (let pol = 0; pol < 2; pol++){
-    let m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = (pol ? g[i] > thr : g[i] <= thr) ? 1 : 0;
+  for (const [pol, useSat, bonus] of [[1, true, 1.2], [0, false, 1], [1, false, 1]]){
+    let m = new Uint8Array(N);
+    for (let i = 0; i < N; i++) m[i] = ((pol ? g[i] > thr : g[i] <= thr) && (!useSat || sb[i] < .34)) ? 1 : 0;
     m = morph(morph(m, W, H, 1), W, H, 0);
     const { lab, list } = labelComp(m, W, H);
     for (const c of list){
-      const fr = c.area / N; if (fr < .08 || fr > .97) continue;
+      const fr = c.area / N; if (fr < .06 || fr > .97) continue;
       const pts = [];
       for (let y = 0; y < H; y++){ let x0 = -1, x1 = -1; for (let x = 0; x < W; x++) if (lab[y * W + x] === c.id){ if (x0 < 0) x0 = x; x1 = x; } if (x0 >= 0) pts.push([x0, y], [x1 + 1, y], [x0, y + 1], [x1 + 1, y + 1]); }
       const h = hullOf(pts); if (h.length < 4) continue;
       const ha = polyArea(h), q = reduce4(h), qa = polyArea(q); if (qa <= 0) continue;
       const ratio = ha / qa; if (ratio > 1.3 || !okAngles(q)) continue;
       if (q.filter(p => p[0] < 3 || p[1] < 3 || p[0] > W - 3 || p[1] > H - 3).length >= 3) continue;
-      const s = (ha / N) / (ratio * ratio * ratio) * (c.touch ? .6 : 1);
+      const es = dukunganTepi(q, gm, W, H, gthr); if (es < .3) continue;
+      const cx = q.reduce((a, p) => a + p[0], 0) / 4, cy = q.reduce((a, p) => a + p[1], 0) / 4, dc = Math.hypot(cx - W / 2, cy - H / 2) / Math.hypot(W / 2, H / 2);
+      let s = (ha / N) / (ratio * ratio * ratio) * (c.touch ? .6 : 1) * (1 - .45 * dc) * (.4 + .6 * es) * bonus;
+      if (pref && dalamPoligon(h, pref[0] * W, pref[1] * H)) s *= 4;
       if (s > bs){ bs = s; bq = q; }
     }
   }
-  if (!bq || bs < .06) return null;
+  if (!bq || bs < .05) return null;
   return orderQuad(bq).map(p => [p[0] / W, p[1] / H]);
 }
+/* ---- penyempurnaan sudut: cocokkan garis lurus pada tiap sisi kertas ---- */
+function bil(g, W, H, x, y){
+  x = Math.max(0, Math.min(W - 1.001, x)); y = Math.max(0, Math.min(H - 1.001, y));
+  const ix = x | 0, iy = y | 0, fx = x - ix, fy = y - iy, i = iy * W + ix;
+  return (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fy) + (g[i + W] * (1 - fx) + g[i + W + 1] * fx) * fy;
+}
+function fitLine(pts){
+  let use = pts, L = null;
+  for (let it = 0; it < 5; it++){
+    const n = use.length; if (n < 8) return null;
+    let mx = 0, my = 0; use.forEach(p => { mx += p[0]; my += p[1]; }); mx /= n; my /= n;
+    let sxx = 0, sxy = 0, syy = 0; use.forEach(p => { const x = p[0] - mx, y = p[1] - my; sxx += x * x; sxy += x * y; syy += y * y; });
+    const th = .5 * Math.atan2(2 * sxy, sxx - syy), dx = Math.cos(th), dy = Math.sin(th);
+    L = { px: mx, py: my, dx, dy };
+    const res = pts.map(p => Math.abs((p[0] - mx) * dy - (p[1] - my) * dx)), sr = res.slice().sort((a, b) => a - b), lim = Math.max(1.5, 2.2 * sr[sr.length >> 1]);
+    use = pts.filter((p, i) => res[i] <= lim);
+  }
+  L.n = use.length; return L;
+}
+function refineQuadData(d, W, H, qn){
+  const N = W * H; let g = new Float32Array(N);
+  for (let i = 0; i < N; i++) g[i] = .299 * d[i*4] + .587 * d[i*4+1] + .114 * d[i*4+2];
+  g = boxBlur(g, W, H, 1);
+  const P = qn.map(p => [p[0] * W, p[1] * H]), cx = P.reduce((a, p) => a + p[0], 0) / 4, cy = P.reduce((a, p) => a + p[1], 0) / 4, R = Math.max(10, .05 * Math.max(W, H)), L = [];
+  for (let k = 0; k < 4; k++){
+    const a = P[k], b = P[(k + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); if (len < 20) return null;
+    let nx = dy / len, ny = -dx / len; if (((a[0] + b[0]) / 2 - cx) * nx + ((a[1] + b[1]) / 2 - cy) * ny < 0){ nx = -nx; ny = -ny; }
+    const S = []; let acc = 0;
+    for (let s = 0; s < 44; s++){ const u = .1 + .8 * s / 43, x = a[0] + dx * u, y = a[1] + dy * u; S.push([x, y]); acc += bil(g, W, H, x - nx * 6, y - ny * 6) - bil(g, W, H, x + nx * 6, y + ny * 6); }
+    const sg = acc >= 0 ? 1 : -1, pts = [];
+    for (const [x, y] of S){
+      const E = [], o0 = -Math.max(3, .006 * Math.max(W, H)); let be = 0;
+      for (let o = o0; o <= R; o += 1){ const e = sg * (bil(g, W, H, x + nx * (o - 2.5), y + ny * (o - 2.5)) - bil(g, W, H, x + nx * (o + 2.5), y + ny * (o + 2.5))); E.push(e); if (e > be) be = e; }
+      if (be > 10){ let bo = o0; E.forEach((e, i) => { if (e >= .6 * be) bo = o0 + i; }); pts.push([x + nx * bo, y + ny * bo]); }
+    }
+    const ln = fitLine(pts); if (!ln || ln.n < Math.max(10, .45 * S.length)) return null; L.push(ln);
+  }
+  const C = [];
+  for (let k = 0; k < 4; k++){
+    const A = L[(k + 3) % 4], B = L[k], det = A.dx * B.dy - A.dy * B.dx; if (Math.abs(det) < .2) return null;
+    const t = ((B.px - A.px) * B.dy - (B.py - A.py) * B.dx) / det; C.push([A.px + A.dx * t, A.py + A.dy * t]);
+  }
+  const lim = .09 * Math.max(W, H); if (C.some((p, i) => Math.hypot(p[0] - P[i][0], p[1] - P[i][1]) > lim)) return null;
+  const ar = polyArea(C) / polyArea(P); if (ar < .85 || ar > 1.35 || !okAngles(C)) return null;
+  const mx = C.reduce((a, p) => a + p[0], 0) / 4, my = C.reduce((a, p) => a + p[1], 0) / 4;
+  return C.map(p => { const dx = mx - p[0], dy = my - p[1], l = Math.hypot(dx, dy) || 1; return [(p[0] + dx / l * 1.2) / W, (p[1] + dy / l * 1.2) / H]; });
+}
 let dtC = null, dtX = null;
-function detectQuad(src, sw, sh, W){
+function detectQuad(src, sw, sh, W, pref){
   const H = Math.max(30, Math.round(W * sh / sw));
   if (!dtC){ dtC = document.createElement('canvas'); dtX = dtC.getContext('2d', { willReadFrequently: true }); }
   dtC.width = W; dtC.height = H; dtX.drawImage(src, 0, 0, W, H);
-  return detectQuadData(dtX.getImageData(0, 0, W, H).data, W, H);
+  return detectQuadData(dtX.getImageData(0, 0, W, H).data, W, H, pref);
+}
+/* deteksi kasar lalu sempurnakan pada resolusi lebih tinggi */
+function cariKertas(c, pref){
+  const q = detectQuad(c, c.width, c.height, 260, pref); if (!q) return null;
+  try {
+    const k = Math.min(1, 900 / Math.max(c.width, c.height)), w = Math.round(c.width * k), h = Math.round(c.height * k), t = document.createElement('canvas');
+    t.width = w; t.height = h; const x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, w, h);
+    return refineQuadData(x.getImageData(0, 0, w, h).data, w, h, q) || q;
+  } catch (e){ return q; }
 }
 
 /* ===== Kamera langsung ===== */
-const cam = { stream: null, track: null, on: false, raf: 0, t: 0, q: null, raw: null, stable: 0, lost: 0, auto: true, grid: false, torch: false, cd: 0 };
+const cam = { stream: null, track: null, on: false, raf: 0, t: 0, q: null, raw: null, stable: 0, lost: 0, auto: true, grid: false, torch: false, cd: 0, pref: null };
 const setHint = t => { const e = $('#camHint'); if (e.textContent !== t) e.textContent = t; };
 function updCamUi(){
   $('#bDone').hidden = !pages.length; $('#bDone').textContent = 'Selesai (' + pages.length + ')';
@@ -520,7 +612,7 @@ async function bukaKamera(){
   $('#bTorch').hidden = !caps.torch; cam.torch = false;
   $('#zoomW').hidden = !caps.zoom;
   if (caps.zoom){ const z = $('#zoom'); z.min = caps.zoom.min; z.max = caps.zoom.max; z.step = caps.zoom.step || .1; z.value = caps.zoom.min; }
-  cam.on = true; cam.q = cam.raw = null; cam.stable = cam.lost = 0; cam.cd = performance.now() + 1200; updCamUi();
+  cam.on = true; cam.pref = null; cam.q = cam.raw = null; cam.stable = cam.lost = 0; cam.cd = performance.now() + 1200; updCamUi();
   cam.raf = requestAnimationFrame(camLoop);
 }
 function tutupKamera(){
@@ -533,12 +625,12 @@ function camLoop(t){
   if (!cam.on) return; cam.raf = requestAnimationFrame(camLoop);
   if (t - cam.t < 110) return; cam.t = t;
   const v = $('#vid'); if (v.readyState < 2 || !v.videoWidth) return;
-  const r = detectQuad(v, v.videoWidth, v.videoHeight, 160);
+  const r = detectQuad(v, v.videoWidth, v.videoHeight, 200, cam.pref);
   if (r){
     cam.lost = 0; cam.stable = cam.raw && quadDist(cam.raw, r) < .02 ? cam.stable + 1 : 0; cam.raw = r;
     cam.q = cam.q ? cam.q.map((p, i) => [p[0] * .55 + r[i][0] * .45, p[1] * .55 + r[i][1] * .45]) : r;
   } else if (++cam.lost > 4){ cam.q = cam.raw = null; cam.stable = 0; }
-  if (!cam.q) setHint('Arahkan kamera ke dokumen');
+  if (!cam.q) setHint('Arahkan ke kertas. Ketuk kertas untuk memilih objek');
   else if (cam.stable >= 7) setHint(cam.auto ? 'Mengambil gambar…' : 'Siap. Ketuk tombol untuk memotret');
   else setHint('Dokumen terdeteksi. Tahan stabil');
   drawOverlay();
@@ -549,6 +641,7 @@ function drawOverlay(){
   x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, cw, ch);
   const k = Math.min(cw / vw, ch / vh), ox = (cw - vw * k) / 2, oy = (ch - vh * k) / 2;
   if (cam.grid){ x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 1; x.beginPath(); for (let i = 1; i < 3; i++){ x.moveTo(ox + vw * k * i / 3, oy); x.lineTo(ox + vw * k * i / 3, oy + vh * k); x.moveTo(ox, oy + vh * k * i / 3); x.lineTo(ox + vw * k, oy + vh * k * i / 3); } x.stroke(); }
+  if (cam.pref){ const px = ox + cam.pref[0] * vw * k, py = oy + cam.pref[1] * vh * k; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 14, 0, 7); x.moveTo(px - 20, py); x.lineTo(px - 8, py); x.moveTo(px + 8, py); x.lineTo(px + 20, py); x.moveTo(px, py - 20); x.lineTo(px, py - 8); x.moveTo(px, py + 8); x.lineTo(px, py + 20); x.stroke(); }
   if (!cam.q) return;
   const ok = cam.stable >= 4, col = ok ? '#3ddc97' : '#d8b66d', p = cam.q.map(a => [ox + a[0] * vw * k, oy + a[1] * vh * k]);
   x.beginPath(); p.forEach((a, i) => i ? x.lineTo(a[0], a[1]) : x.moveTo(a[0], a[1])); x.closePath();
@@ -559,12 +652,12 @@ function jepret(){
   const v = $('#vid'); if (!cam.on || !v.videoWidth) return;
   const k = Math.min(1, 3000 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
   c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-  const q = detectQuad(c, c.width, c.height, 260) || (cam.q ? cam.q.map(p => p.slice()) : null);
+  const q = cariKertas(c, cam.pref) || (cam.q ? cam.q.map(p => p.slice()) : null);
   const f = $('#flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 160); if (navigator.vibrate) navigator.vibrate(25);
   tutupKamera(); buatCur(c, q);
 }
 $('#shut').onclick = jepret;
-$('#bClose').onclick = () => { tutupKamera(); if (pages.length){ renderPages(); show('pages'); } else show('home'); };
+$('#bClose').onclick = () => { tutupKamera(); if (ulangAktif && cur){ ulangAktif = false; ulangIdx = -1; return; } if (pages.length){ renderPages(); show('pages'); } else show('home'); };
 $('#bDone').onclick = () => { tutupKamera(); renderPages(); show('pages'); };
 $('#bGal').onclick = () => { tutupKamera(); $('#inGal').click(); };
 $('#bAuto').onclick = () => { cam.auto = !cam.auto; cam.stable = 0; updCamUi(); };
@@ -572,13 +665,20 @@ $('#bGrid').onclick = () => { cam.grid = !cam.grid; updCamUi(); };
 $('#bBatch').onclick = () => { batch = !batch; updCamUi(); toast(batch ? 'Mode beruntun aktif: kamera terbuka lagi setelah halaman disimpan.' : 'Mode beruntun nonaktif.'); };
 $('#bTorch').onclick = async () => { try { cam.torch = !cam.torch; await cam.track.applyConstraints({ advanced: [{ torch: cam.torch }] }); } catch (e){ cam.torch = false; toast('Lampu tidak tersedia.'); } updCamUi(); };
 $('#zoom').oninput = e => { try { cam.track.applyConstraints({ advanced: [{ zoom: +e.target.value }] }); } catch (err){} };
-document.addEventListener('visibilitychange', () => { if (document.hidden && cam.on){ tutupKamera(); toast('Kamera dihentikan saat aplikasi di latar belakang.'); show(pages.length ? 'pages' : 'home'); } });
+$('#vid').onclick = e => {
+  const v = $('#vid'), r = v.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight; if (!vw) return;
+  const k = Math.min(r.width / vw, r.height / vh), ox = (r.width - vw * k) / 2, oy = (r.height - vh * k) / 2, nx = (e.clientX - r.left - ox) / (vw * k), ny = (e.clientY - r.top - oy) / (vh * k);
+  if (nx < 0 || ny < 0 || nx > 1 || ny > 1) return;
+  cam.pref = cam.pref && Math.hypot(cam.pref[0] - nx, cam.pref[1] - ny) < .06 ? null : [nx, ny]; cam.q = cam.raw = null; cam.stable = 0;
+  toast(cam.pref ? 'Objek dipilih. Hanya kertas di titik ini yang dideteksi.' : 'Pilihan objek dihapus.');
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && cam.on){ tutupKamera(); toast('Kamera dihentikan saat aplikasi di latar belakang.'); if (!(ulangAktif && cur)) show(pages.length ? 'pages' : 'home'); } });
 
 /* ===== Edit foto: sudut, potong, putar, koreksi ===== */
 let dStart = null;
 function bukaCrop(){
   show('crop'); layoutCrop();
-  $$('#cMode button').forEach(b => b.classList.toggle('on', b.dataset.m === cur.mode));
+  $$('#cMode button').forEach(b => b.classList.toggle('on', b.dataset.m === cur.mode)); $('#oShape').value = cur.shape || 'auto';
   [['aB','b','vB'],['aC','c','vC'],['aS','s','vS'],['aH','sh','vH']].forEach(a => { $('#' + a[0]).value = cur.adj[a[1]]; $('#' + a[2]).textContent = cur.adj[a[1]]; });
 }
 function layoutCrop(){
@@ -662,7 +762,7 @@ $('#cMode').onclick = e => { const b = e.target.closest('button'); if (b) setMod
 $('#cAuto').onclick = () => {
   loading(true, 'Mendeteksi tepi…');
   setTimeout(() => {
-    const q = detectQuad(cur.src, cur.src.width, cur.src.height, 260);
+    const q = cariKertas(cur.src);
     if (q){ cur.corners = q.map(p => [p[0] * cur.src.width, p[1] * cur.src.height]); cur.mode = 'persp'; setMode('persp'); toast('Tepi dokumen terdeteksi.'); } else toast('Tepi dokumen tidak terdeteksi. Atur titik secara manual.');
     loading(false);
   }, 30);
@@ -686,24 +786,61 @@ $('#cNext').onclick = async () => {
   loading(true, 'Menerapkan editan…'); await tick();
   try {
     const c = document.createElement('canvas'); c.width = cur.src.width; c.height = cur.src.height; c.getContext('2d').drawImage(cur.src, 0, 0);
-    adjust(c, cur.adj); cur.warped = warp(c, cur.corners); bukaEdit();
+    adjust(c, cur.adj);
+    let w = warp(c, cur.corners, cur.mode === 'rect' ? 'asli' : (cur.shape || 'auto')); cur.rot = 0; cur.sk = 0;
+    if ($('#cDeskew').checked){
+      loading(true, 'Meluruskan dan merapikan…'); await tick();
+      let a = analisaTeks(w, true); if (a.r90){ w = putar90(w); a = analisaTeks(w, false); }
+      cur.sk = Math.max(-12, Math.min(12, -a.alpha));
+    }
+    cur.warped = w; bukaEdit();
   } catch (e){ toast('Gagal: ' + e.message); }
   loading(false);
 };
 
 /* Transformasi perspektif */
-function warp(src, c){
+/* Perkiraan rasio lebar/tinggi kertas asli dari bentuk 4 sudut pada foto miring (Zhang dan He) */
+function rasioKertas(c, W, H){
+  const cr = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]], dt = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+  const m1 = [c[0][0], c[0][1], 1], m2 = [c[1][0], c[1][1], 1], m3 = [c[3][0], c[3][1], 1], m4 = [c[2][0], c[2][1], 1];
+  const k2d = dt(cr(m2, m4), m3), k3d = dt(cr(m3, m4), m2); if (Math.abs(k2d) < 1e-9 || Math.abs(k3d) < 1e-9) return null;
+  const k2 = dt(cr(m1, m4), m3) / k2d, k3 = dt(cr(m1, m4), m2) / k3d;
+  const n2 = m2.map((v, i) => k2 * v - m1[i]), n3 = m3.map((v, i) => k3 * v - m1[i]), u0 = W / 2, v0 = H / 2;
+  if (Math.abs(n2[2] * n3[2]) < 1e-6) return null;
+  const f2 = -((n2[0]*n3[0] - u0*(n2[0]*n3[2] + n2[2]*n3[0]) + u0*u0*n2[2]*n3[2]) + (n2[1]*n3[1] - v0*(n2[1]*n3[2] + n2[2]*n3[1]) + v0*v0*n2[2]*n3[2])) / (n2[2] * n3[2]);
+  if (!(f2 > 0)) return null; const f = Math.sqrt(f2); if (f < .3 * Math.max(W, H) || f > 6 * Math.max(W, H)) return null;
+  const q = n => Math.pow((n[0] - u0*n[2]) / f, 2) + Math.pow((n[1] - v0*n[2]) / f, 2) + n[2]*n[2];
+  const r = Math.sqrt(q(n2) / q(n3)); return isFinite(r) ? r : null;
+}
+/* cadangan bila sisi kertas sejajar (kamera hanya miring satu arah): pakai panjang fokus perkiraan kamera ponsel */
+function rasioFokusTetap(c, W, H){
+  const [x0,y0] = c[0], [x1,y1] = c[1], [x2,y2] = c[2], [x3,y3] = c[3];
+  const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+  let G = 0, H2 = 0; const det = dx1 * dy2 - dx2 * dy1;
+  if ((Math.abs(dx3) > 1e-9 || Math.abs(dy3) > 1e-9) && Math.abs(det) > 1e-9){ G = (dx3 * dy2 - dx2 * dy3) / det; H2 = (dx1 * dy3 - dx3 * dy1) / det; }
+  const A = x1 - x0 + G * x1, B = x3 - x0 + H2 * x3, D = y1 - y0 + G * y1, E = y3 - y0 + H2 * y3, f = .8 * Math.max(W, H), u0 = W / 2, v0 = H / 2;
+  const n = (a, b, g) => Math.hypot((a - u0 * g) / f, (b - v0 * g) / f, g), r = n(A, D, G) / n(B, E, H2);
+  return isFinite(r) ? r : null;
+}
+function hitungUkuran(c, sw, sh, mode){
   const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  let w = Math.max(d(c[0], c[1]), d(c[3], c[2])), h = Math.max(d(c[0], c[3]), d(c[1], c[2]));
-  const k = Math.min(1, 2600 / Math.max(w, h)); w = Math.max(8, Math.round(w * k)); h = Math.max(8, Math.round(h * k));
+  const wl = (d(c[0], c[1]) + d(c[3], c[2])) / 2, hl = (d(c[0], c[3]) + d(c[1], c[2])) / 2, hMax = Math.max(d(c[0], c[3]), d(c[1], c[2])), wMax = Math.max(d(c[0], c[1]), d(c[3], c[2]));
+  let r = wl / hl;
+  if (mode !== 'asli'){
+    let z = rasioKertas(c, sw, sh); if (!(z && z > .25 && z < 4 && Math.abs(Math.log(z / r)) < Math.log(1.6))) z = rasioFokusTetap(c, sw, sh);
+    if (z && z > .25 && z < 4 && Math.abs(Math.log(z / r)) < Math.log(1.8)) r = z;
+  }
+  if (mode === 'a4') r = r > 1 ? 1.41421 : .70711; else if (mode === 'letter') r = r > 1 ? 1.29412 : .77273;
+  else if (mode !== 'asli'){ for (const s of [.70711, 1.41421, .77273, 1.29412]) if (Math.abs(r / s - 1) < .05){ r = s; break; } }
+  let w = Math.max(wMax, hMax * r), h = w / r; const k = Math.min(1, 2600 / Math.max(w, h));
+  return [Math.max(8, Math.round(w * k)), Math.max(8, Math.round(h * k))];
+}
+function warpPixels(sd, sw, sh, c, w, h){
   const [x0,y0] = c[0], [x1,y1] = c[1], [x2,y2] = c[2], [x3,y3] = c[3];
   const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
   let G = 0, H = 0; const det = dx1 * dy2 - dx2 * dy1;
   if ((Math.abs(dx3) > 1e-9 || Math.abs(dy3) > 1e-9) && Math.abs(det) > 1e-9){ G = (dx3 * dy2 - dx2 * dy3) / det; H = (dx1 * dy3 - dx3 * dy1) / det; }
-  const A = x1 - x0 + G * x1, B = x3 - x0 + H * x3, D = y1 - y0 + G * y1, E = y3 - y0 + H * y3;
-  const sw = src.width, sh = src.height, sd = src.getContext('2d').getImageData(0, 0, sw, sh).data;
-  const out = document.createElement('canvas'); out.width = w; out.height = h;
-  const ox = out.getContext('2d'), od = ox.createImageData(w, h), o = od.data;
+  const A = x1 - x0 + G * x1, B = x3 - x0 + H * x3, D = y1 - y0 + G * y1, E = y3 - y0 + H * y3, o = new Uint8ClampedArray(w * h * 4);
   for (let y = 0; y < h; y++){
     const v = (y + .5) / h;
     for (let x = 0; x < w; x++){
@@ -716,7 +853,42 @@ function warp(src, c){
       o[p + 3] = 255;
     }
   }
-  ox.putImageData(od, 0, 0); return out;
+  return o;
+}
+function warp(src, c, mode){
+  const sw = src.width, sh = src.height, dim = hitungUkuran(c, sw, sh, mode || 'auto'), w = dim[0], h = dim[1];
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const ox = out.getContext('2d'), od = ox.createImageData(w, h);
+  od.data.set(warpPixels(src.getContext('2d').getImageData(0, 0, sw, sh).data, sw, sh, c, w, h)); ox.putImageData(od, 0, 0); return out;
+}
+/* ---- luruskan teks dan garis otomatis (proyeksi baris) ---- */
+function skorProyeksi(px, py, st, w, h, th, kol){
+  const c = Math.cos(th), s = Math.sin(th), sz = Math.ceil(Math.hypot(w, h)) + 4, b = new Float32Array(sz * 2 + 4);
+  for (let i = 0; i < px.length; i += st){ const v = kol ? px[i] * c + py[i] * s : py[i] * c - px[i] * s; b[Math.round(v) + sz]++; }
+  let t = 0; for (let i = 0; i < b.length; i++) t += b[i] * b[i]; return t;
+}
+/* alpha: kemiringan garis (derajat, positif = turun ke kanan). r90: halaman tampak tergeletak 90 derajat */
+function analisaData(d, w, h, boleh90){
+  const N = w * h; let g = new Float32Array(N); for (let i = 0; i < N; i++) g[i] = .299 * d[i*4] + .587 * d[i*4+1] + .114 * d[i*4+2];
+  const m = boxBlur(g, w, h, 7), px = [], py = [], mx = Math.round(w * .03), my = Math.round(h * .03);
+  for (let y = my; y < h - my; y++) for (let x = mx; x < w - mx; x++) if (m[y * w + x] - g[y * w + x] > 18){ px.push(x); py.push(y); }
+  if (px.length < 200) return { alpha: 0, r90: false };
+  const st = Math.ceil(px.length / 30000), R = Math.PI / 180;
+  const cari = (kol, a0, a1, step) => { let bs = -1, ba = 0; for (let a = a0; a <= a1 + 1e-9; a += step){ const s = skorProyeksi(px, py, st, w, h, a * R, kol); if (s > bs){ bs = s; ba = a; } } return { s: bs, a: ba }; };
+  const b0 = cari(false, -12, 12, .5);
+  if (boleh90){ const b1 = cari(true, -12, 12, .5); if (b1.s > 1.6 * b0.s) return { alpha: 0, r90: true }; }
+  const fin = cari(false, b0.a - .5, b0.a + .5, .1), s0 = skorProyeksi(px, py, st, w, h, 0, false);
+  return { alpha: fin.s <= s0 * 1.02 ? 0 : Math.round(fin.a * 10) / 10, r90: false };
+}
+function analisaTeks(cv, boleh90){
+  const k = Math.min(1, 640 / Math.max(cv.width, cv.height)), w = Math.max(8, Math.round(cv.width * k)), h = Math.max(8, Math.round(cv.height * k));
+  const t = document.createElement('canvas'); t.width = w; t.height = h; const x = t.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(cv, 0, 0, w, h);
+  return analisaData(x.getImageData(0, 0, w, h).data, w, h, boleh90);
+}
+function putar90(cv){
+  const n = document.createElement('canvas'); n.width = cv.height; n.height = cv.width; const x = n.getContext('2d');
+  x.translate(n.width, 0); x.rotate(Math.PI / 2); x.drawImage(cv, 0, 0); return n;
 }
 
 /* ===== Filter hasil scan ===== */
@@ -753,7 +925,7 @@ function process(src, o, max){
   const k = Math.min(1, max / Math.max(src.width, src.height)), w = src.width * k, h = src.height * k, odd = o.rot % 2;
   const rw = Math.round(odd ? h : w), rh = Math.round(odd ? w : h);
   const cv = document.createElement('canvas'); cv.width = rw; cv.height = rh;
-  const x = cv.getContext('2d'); x.translate(rw / 2, rh / 2); x.rotate(o.rot * Math.PI / 2); x.drawImage(src, -w / 2, -h / 2, w, h); x.setTransform(1, 0, 0, 1, 0, 0);
+  const x = cv.getContext('2d'); if (o.sk){ x.fillStyle = '#fff'; x.fillRect(0, 0, rw, rh); } x.imageSmoothingQuality = 'high'; x.translate(rw / 2, rh / 2); x.rotate(o.rot * Math.PI / 2 + (o.sk || 0) * Math.PI / 180); x.drawImage(src, -w / 2, -h / 2, w, h); x.setTransform(1, 0, 0, 1, 0, 0);
   if (o.f === 'asli' && !o.b && !o.c) return cv;
   const im = x.getImageData(0, 0, rw, rh), p = im.data, bg = o.f === 'asli' ? null : background(cv);
   const ctr = 1 + o.c / 100, bri = o.b * 1.5, thr = 175 - o.b * 1.5 - o.c * .5;
@@ -772,7 +944,7 @@ function process(src, o, max){
 function bukaEdit(){
   show('edit');
   $$('#chips button').forEach(b => b.classList.toggle('on', b.dataset.f === cur.f));
-  $('#sB').value = cur.b; $('#sC').value = cur.c; $('#oB').textContent = cur.b; $('#oC').textContent = cur.c; preview();
+  $('#sB').value = cur.b; $('#sC').value = cur.c; $('#oB').textContent = cur.b; $('#oC').textContent = cur.c; $('#sK').value = cur.sk || 0; $('#oK').textContent = cur.sk || 0; preview();
 }
 let pvT = 0;
 function preview(){
@@ -789,10 +961,19 @@ $('#sC').oninput = e => { cur.c = +e.target.value; $('#oC').textContent = cur.c;
 $('#rotL').onclick = () => { cur.rot = (cur.rot + 3) % 4; preview(); };
 $('#rotR').onclick = () => { cur.rot = (cur.rot + 1) % 4; preview(); };
 $('#eBack').onclick = bukaCrop;
+$('#eUlang').onclick = $('#cUlang').onclick = ambilUlang;
+$('#oShape').onchange = e => { cur.shape = e.target.value; };
+$('#sK').oninput = e => { cur.sk = +e.target.value; $('#oK').textContent = cur.sk; preview(); };
+$('#kNol').onclick = () => { cur.sk = 0; $('#sK').value = 0; $('#oK').textContent = 0; preview(); };
+$('#kAuto').onclick = () => {
+  const t = process(cur.warped, { f: 'asli', b: 0, c: 0, rot: cur.rot, sk: 0 }, 700), a = analisaTeks(t, false);
+  cur.sk = Math.max(-15, Math.min(15, -a.alpha)); $('#sK').value = cur.sk; $('#oK').textContent = cur.sk; preview();
+  toast(a.alpha ? 'Dilurusi ' + Math.abs(a.alpha) + ' derajat.' : 'Teks dan garis sudah lurus.');
+};
 $('#eOk').onclick = () => {
   cur.th = process(cur.warped, cur, 300).toDataURL('image/jpeg', .7);
   const lagi = batch && editIdx < 0;
-  cur.view = null; if (editIdx >= 0) pages[editIdx] = cur; else pages.push(cur);
+  ulangAktif = false; cur.view = null; if (editIdx >= 0) pages[editIdx] = cur; else pages.push(cur);
   cur = null; editIdx = -1;
   if (lagi) bukaKamera(); else { renderPages(); show('pages'); }
 };

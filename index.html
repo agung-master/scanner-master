@@ -8,7 +8,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbwWBvicK8qnRDlkZ8yytRz8GhSmgJC_GcyG6nz1Y2JlZSCOHjLc1nGDpaWFFb5bsKc8/exec';
+const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbzn4Vm7st4iTf76Xz3hMT6yIByLguFqkYclCaZ1EHSNAu0L6GURWvLG4hBKYnO1xSBU/exec';
 (function(){
   if (window.google && window.google.script && window.google.script.run) return;
   const url = String(URL_CODE_GS || '').trim();
@@ -277,6 +277,7 @@ header .tabs,#btnScanTop{display:none!important}
       <label class="sl">Kontras <output id="oC">26</output><input type="range" id="sC" min="-40" max="60" value="26"></label>
       <label class="sl">Ketajaman Teks <output id="oH">74</output><input type="range" id="sH" min="0" max="100" value="74"></label>
       <label class="sl">Luruskan Sudut <output id="oK">0</output><input type="range" id="sK" min="-15" max="15" step="0.2" value="0"></label>
+      <div class="row"><button id="eClean">Hapus Tinta Warna</button><button id="eRest">Pulihkan Foto</button><button id="eRst">Kembalikan</button></div>
       <div class="row"><button id="rotL">Putar Kiri</button><button id="rotR">Putar Kanan</button></div>
       <div class="row"><button id="eBack">Ubah Potongan</button><button class="p" id="eOk">Simpan Halaman</button></div>
     </div>
@@ -289,13 +290,15 @@ header .tabs,#btnScanTop{display:none!important}
     <div>
       <h2 style="margin-bottom:12px">Halaman <span class="sub" id="pCount"></span></h2>
       <div class="grid" id="grid"></div>
-      <div class="row"><button id="pAdd">+ Tambah Halaman</button><button id="pBack">Beranda</button></div>
+      <div class="row"><button id="pAdd">+ Tambah Halaman</button><button id="pImp">+ Impor File</button></div>
+      <div class="row"><button id="pBack">Beranda</button></div>
     </div>
     <div class="card">
       <h2>3. Struktur & Ekspor</h2>
       <label class="sl">Judul Dokumen</label>
       <input type="text" id="judul" maxlength="100" placeholder="Kosongkan untuk otomatis: Scan tanggal & jam" style="margin-top:6px">
       <div class="row" style="margin-top:12px"><button id="pOcr">Ekstrak Teks & Struktur (OCR)</button></div>
+      <div class="row"><button id="pTr">Terjemahkan</button><button id="pWm">Tanda Air</button></div>
       <div id="ocrPreview" class="warn" hidden></div>
       <label class="sl">Format File</label>
       <select id="oFmt" style="margin-top:6px">
@@ -307,6 +310,8 @@ header .tabs,#btnScanTop{display:none!important}
         <option value="png">PNG</option>
         <option value="txt">Teks (.txt)</option>
       </select>
+      <label class="sl">Kata Sandi PDF (opsional)</label>
+      <input type="password" id="oPw" autocomplete="new-password" placeholder="Kosongkan bila tidak dikunci" style="margin-top:6px">
       <label class="sl">Kualitas <output id="qv">90%</output><input type="range" id="oQ" min="40" max="96" value="90"></label>
       <div class="row"><button id="pDl">Unduh</button><button class="p" id="pSave">Simpan ke Drive</button></div>
     </div>
@@ -367,6 +372,7 @@ header .tabs,#btnScanTop{display:none!important}
 <div class="ov" id="load"><div class="spin"></div><div id="loadTx">Memproses...</div></div>
 <div id="toast"></div>
 <input type="file" id="inGal" accept="image/*" hidden>
+<input type="file" id="inFile" accept="application/pdf,image/*" multiple hidden>
 
 <script>
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
@@ -1144,7 +1150,7 @@ async function bukaKamera(){
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('#inGal').click();
   flashMode = 'off'; activeTorch = false; flashSup = null; lastFlashChk = 0; updateFlashUI();
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: camPas ? 'user' : 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
     const tr = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
     if (tr && typeof tr.getCapabilities === 'function'){ const caps = tr.getCapabilities(); flashSup = Boolean(caps && caps.torch); }
     $('#cam').classList.add('on'); $('#vid').srcObject = stream; await $('#vid').play(); updateFlashUI(); startCamLoop();
@@ -1200,7 +1206,8 @@ function muatFoto(f){
 }
 function buatCur(c, lockedQuad){
   const q = lockedQuad || deteksiBatas(c);
-  cur = { src: c, corners: q.map(p => [p[0]*c.width, p[1]*c.height]), mode: 'persp', f: camBoard ? 'gray' : 'clear', stamp: camStamp, b: 0, c: 26, sh: 74, rot: 0, sk: 0 };
+  cur = { src: c, corners: q.map(p => [p[0]*c.width, p[1]*c.height]), mode: 'persp', f: camBoard ? 'gray' : 'clear', stamp: camStamp, id: camId, book: camBook, b: 0, c: 26, sh: 74, rot: 0, sk: 0 };
+  if (camPas){ const H = c.height, W = c.width; let hh = H*.8, ww = hh*.75; if (ww > W*.95){ ww = W*.95; hh = ww/.75; } const x0 = (W-ww)/2, y0 = (H-hh)/2; cur.corners = [[x0,y0],[x0+ww,y0],[x0+ww,y0+hh],[x0,y0+hh]]; cur.mode = 'rect'; cur.pas = true; }
   editIdx = -1; bukaCrop();
 }
 
@@ -1354,7 +1361,7 @@ $('#cNext').onclick = async () => {
   loading(true, 'Memproses perspektif, merapikan tepi & meluruskan...'); await tick();
   let c = cur.corners;
   if ($('#cTrim').checked){ const cx = c.reduce((a,p)=>a+p[0],0)/4, cy = c.reduce((a,p)=>a+p[1],0)/4; c = c.map(p => [p[0]+(cx-p[0])*.015, p[1]+(cy-p[1])*.015]); }
-  cur.warped = rapiTepiWarped(warp(cur.src, c));
+  cur.warped = rapiTepiWarped(warp(cur.src, c)); cur.w0 = null;
   if (cur.stamp) stempelWaktu(cur.warped);
   cur.rot = 0;
   cur.sk = deteksiKemiringan(cur.warped);
@@ -1387,9 +1394,11 @@ $('#eOk').onclick = () => {
 function renderPages(){
   if (presetFmt){ $('#oFmt').value = presetFmt; presetFmt = ''; }
   $('#pCount').textContent = '(' + pages.length + ')';
-  $('#grid').innerHTML = pages.map((p, i) => `<div class="pg"><img src="${p.th}" alt="Hal ${i+1}" data-ed="${i}"><em>${i+1}</em><div><button data-ed="${i}">Edit</button><button class="d" data-del="${i}">Hapus</button></div></div>`).join('');
+  $('#grid').innerHTML = pages.map((p, i) => `<div class="pg"><img src="${p.th}" alt="Hal ${i+1}" data-ed="${i}"><em>${i+1}</em><div><button data-ed="${i}">Edit</button><button class="d" data-del="${i}">Hapus</button></div><div><button data-mv="${i}" data-d="-1" aria-label="Geser ke kiri">◀</button><button data-sg="${i}">TTD</button><button data-mv="${i}" data-d="1" aria-label="Geser ke kanan">▶</button></div></div>`).join('');
 }
 $('#grid').onclick = e => {
+  const mv = e.target.closest('[data-mv]'); if (mv){ const i = +mv.dataset.mv, j = i + (+mv.dataset.d); if (j >= 0 && j < pages.length){ [pages[i], pages[j]] = [pages[j], pages[i]]; structuredOut = null; renderPages(); } return; }
+  const sg = e.target.closest('[data-sg]'); if (sg){ bukaTtd(+sg.dataset.sg); return; }
   const ed = e.target.closest('[data-ed]');
   if (ed){ editIdx = +ed.dataset.ed; cur = Object.assign({}, pages[editIdx]); bukaEdit(); return; }
   const b = e.target.closest('[data-del]');
@@ -1517,7 +1526,7 @@ async function bangunFile(){
     await lib('pdf'); const { jsPDF } = window.jspdf; let doc = null;
     for (let i = 0; i < pages.length; i++){
       const c = process(pages[i].warped, pages[i], 2500), ori = c.width > c.height ? 'l' : 'p';
-      if (!doc) doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: ori, compress: true }); else doc.addPage('a4', ori);
+      if (!doc) doc = new jsPDF(Object.assign({ unit: 'mm', format: 'a4', orientation: ori, compress: true }, $('#oPw').value ? { encryption: { userPassword: $('#oPw').value, ownerPassword: $('#oPw').value, userPermissions: ['print'] } } : {})); else doc.addPage('a4', ori);
       const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), r = Math.min(W/c.width, H/c.height);
       doc.addImage(c.toDataURL('image/jpeg', q), 'JPEG', (W-c.width*r)/2, (H-c.height*r)/2, c.width*r, c.height*r);
     }
@@ -1590,11 +1599,12 @@ const IC = {
 };
 const svg = k => `<svg viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>`;
 let presetFmt = '';
-const MODES = [['Satu Halaman','pdf',{}], ['Banyak Halaman','pdf',{multi:1}], ['Ekstrak Teks','txt',{}], ['Ke Word','docx',{}], ['Ke Excel','xlsx',{}], ['Stempel Waktu','pdf',{stamp:1}], ['Papan Tulis','pdf',{board:1}], ['Scan Kode QR','qr',{}]], MI = { pdf:0, txt:2, docx:3, xlsx:4 };
-let camMulti = false, camStamp = false, camBoard = false;
+const MODES = [['Satu Halaman','pdf',{}], ['Banyak Halaman','pdf',{multi:1}], ['Ekstrak Teks','txt',{}], ['Ke Word','docx',{}], ['Ke Excel','xlsx',{}], ['Stempel Waktu','pdf',{stamp:1}], ['Papan Tulis','pdf',{board:1}], ['Scan Kode QR','qr',{}], ['Kartu ID','pdf',{id:1}], ['Buku','pdf',{book:1}], ['Pas Foto','pdf',{pas:1}]], MI = { pdf:0, txt:2, docx:3, xlsx:4 };
+let camMulti = false, camStamp = false, camBoard = false, camId = false, camBook = false, camPas = false, idN = 0;
 function setMode(k){
   const m = MODES[k]; if (m[1] === 'qr'){ tutupKamera(); bukaQR(); return; }
-  presetFmt = m[1]; camMulti = !!m[2].multi; camStamp = !!m[2].stamp; camBoard = !!m[2].board;
+  const wasPas = camPas; presetFmt = m[1]; camMulti = !!m[2].multi; camStamp = !!m[2].stamp; camBoard = !!m[2].board; camId = !!m[2].id; camBook = !!m[2].book; camPas = !!m[2].pas; idN = 0;
+  if (wasPas !== camPas && $('#cam').classList.contains('on')){ tutupKamera(); bukaKamera(); }
   const bs = $$('#camModes button'); bs.forEach((b, i) => b.classList.toggle('on', i === k));
   if (bs[k] && bs[k].scrollIntoView) bs[k].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
 }
@@ -1606,18 +1616,19 @@ function stempelWaktu(cv){
 }
 function jalanAlat(fmt, galeri){
   pages = []; structuredOut = null; $('#judul').value = ''; $('#ocrPreview').hidden = true;
-  if (galeri){ camMulti = camStamp = camBoard = false; presetFmt = fmt; $('#inGal').click(); }
+  if (galeri){ camMulti = camStamp = camBoard = camId = camBook = camPas = false; idN = 0; presetFmt = fmt; $('#inGal').click(); }
   else { setMode(MI[fmt] || 0); bukaKamera(); }
 }
 const ALAT = [
-  { g:'Scan', i:[['Scan Dokumen','scan',() => jalanAlat('pdf')], ['Ekstrak Teks','text',() => jalanAlat('txt')], ['Scan Kode QR','qr',() => bukaQR()]] },
-  { g:'Impor', i:[['Impor Gambar','image',() => jalanAlat('pdf', true)]] },
-  { g:'Konversi', i:[['Ke Word','word',() => jalanAlat('docx')], ['Ke Excel','excel',() => jalanAlat('xlsx')]] },
+  { g:'Scan', i:[['Scan Dokumen','scan',() => jalanAlat('pdf')], ['Kartu ID','id',() => jalanMode(8)], ['Ekstrak Teks','text',() => jalanAlat('txt')], ['Pas Foto','user',() => jalanMode(10)], ['Buku','book',() => jalanMode(9)], ['Stempel Waktu','stamp',() => jalanMode(5)], ['Papan Tulis','magic',() => jalanMode(6)], ['Scan Kode QR','qr',() => bukaQR()]] },
+  { g:'Impor', i:[['Impor Gambar','image',() => jalanAlat('pdf', true)], ['Impor File','file',() => pilihFile(true)]] },
+  { g:'Konversi', i:[['Ke Word','word',() => jalanAlat('docx')], ['Ke Excel','excel',() => jalanAlat('xlsx')], ['Terjemahkan','trans',() => mulaiDengan('Setelah scan, ketuk Terjemahkan di halaman ekspor.')]] },
+  { g:'Edit', i:[['Tanda Tangani','pen',() => mulaiDengan('Setelah scan, ketuk TTD pada halaman.')], ['Tanda Air','drop',() => mulaiDengan('Setelah scan, ketuk Tanda Air di halaman ekspor.')], ['Hapus Cerdas','magic',() => mulaiDengan('Setelah memotong, gunakan Hapus Tinta Warna.')], ['Pulihkan Foto','restore',() => mulaiDengan('Setelah memotong, gunakan Pulihkan Foto.')], ['Gabungkan File','merge',() => pilihFile(true, 'Pilih beberapa file sekaligus.')], ['Urutkan Halaman','sort',() => pilihFile(true, 'Geser halaman dengan tombol panah.')], ['Kunci PDF','lock',() => mulaiDengan('Isi Kata Sandi PDF di halaman ekspor.')]] },
   { g:'Utilitas', i:[['Kompres File','zip',() => show('kompres')]] }
 ];
 const tilesHtml = items => items.map(([n, ic], k) => `<button class="tile" data-k="${k}"><span class="ic">${svg(ic)}</span>${n}</button>`).join('');
 (function(){
-  const flat = ALAT.reduce((a, g) => a.concat(g.i), []), quick = ['Scan Dokumen','Impor Gambar','Ekstrak Teks','Scan Kode QR','Ke Word','Ke Excel','Kompres File'].map(n => flat.find(x => x[0] === n));
+  const flat = ALAT.reduce((a, g) => a.concat(g.i), []), quick = ['Scan Dokumen','Kartu ID','Ekstrak Teks','Scan Kode QR','Impor Gambar','Impor File','Ke Word','Ke Excel'].map(n => flat.find(x => x[0] === n));
   const bind = (el, list) => el.onclick = e => { const b = e.target.closest('.tile'); if (b) list[+b.dataset.k][2](); };
   $('#dgrid').innerHTML = tilesHtml(quick); bind($('#dgrid'), quick);
   $('#agrid').innerHTML = ALAT.map((g, gi) => `<h2>${g.g}</h2><div class="tiles" data-g="${gi}">${tilesHtml(g.i)}</div>`).join('');
@@ -1628,7 +1639,8 @@ const tilesHtml = items => items.map(([n, ic], k) => `<button class="tile" data-
   $('#camModes').innerHTML = MODES.map((m, i) => `<button data-i="${i}">${m[0]}</button>`).join('');
   $('#camModes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(+b.dataset.i); };
   $('#bAll').onclick = () => { tutupKamera(); show('alat'); };
-  $('#bDone').onclick = () => { tutupKamera(); show('pages'); }; $('#dAll').onclick = () => show('home');
+  $('#bDone').onclick = () => { tutupKamera(); show('pages'); };
+  setTimeout(() => $('#camModes').scrollLeft = 0, 0); $('#dAll').onclick = () => show('home');
 })();
 function renderTerkini(){
   const el = $('#recent'), r = daftar.slice(0, 5); if (!el) return;
@@ -1658,6 +1670,153 @@ function hasilQR(t){
 
 
 muatDaftar();
+/* ===== Fitur lanjutan: impor file, kartu ID, pas foto, buku, tanda tangan, tanda air, terjemah, pemulihan ===== */
+Object.assign(IC, {
+  id:'M3 6h18v12H3zM7 10h4M7 14h6M15 10h3v4h-3z', pen:'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3', lock:'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
+  book:'M4 5h7a1 1 0 0 1 1 1v13a2 2 0 0 0-2-2H4zM20 5h-7a1 1 0 0 0-1 1v13a2 2 0 0 1 2-2h6z', user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20a7 7 0 0 1 14 0',
+  stamp:'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', drop:'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z', merge:'M7 4v6a5 5 0 0 0 5 5h5M17 12l3 3-3 3M17 4v6',
+  trans:'M4 6h9M8 4v2M6 6c0 4 3 7 6 8M12 6c0 3-3 6-7 8M14 20l4-9 4 9M15.5 17h5', magic:'M5 19L19 5M14 5l1.5 3L19 9.5 15.5 11 14 14l-1.5-3L9 9.5 12.5 8z',
+  restore:'M4 12a8 8 0 1 0 3-6.2M4 4v4h4', sort:'M8 4v16M4 16l4 4 4-4M16 20V4M12 8l4-4 4 4'
+});
+const salin = cv => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return c; };
+function bikinHalaman(cv, ex){
+  const p = Object.assign({ src: cv, corners: [[0,0],[cv.width,0],[cv.width,cv.height],[0,cv.height]], mode: 'persp', f: 'original', b: 0, c: 0, sh: 0, rot: 0, sk: 0, warped: cv }, ex || {});
+  p.th = process(cv, p, 320).toDataURL('image/jpeg', .78); return p;
+}
+const dariFile = f => new Promise((ok, no) => {
+  const u = URL.createObjectURL(f), im = new Image();
+  im.onload = () => { const k = Math.min(1, 2600/Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth*k); c.height = Math.round(im.naturalHeight*k); c.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c); };
+  im.onerror = () => no(new Error('Gambar tidak valid')); im.src = u;
+});
+const PDFJS_V = '3.11.174';
+async function muatPdfJs(){
+  if (window.pdfjsLib) return;
+  await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_V}/pdf.min.js`; s.onload = ok; s.onerror = () => no(new Error('Gagal memuat pdf.js')); document.head.appendChild(s); });
+  const t = await (await fetch(`https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_V}/pdf.worker.min.js`)).text();
+  pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([t], { type: 'text/javascript' }));
+}
+async function imporFile(files){
+  loading(true, 'Membuka file...'); structuredOut = null;
+  try {
+    for (const f of files){
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)){
+        await muatPdfJs(); const doc = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+        for (let i = 1; i <= doc.numPages; i++){
+          const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(2.5, 2200/Math.max(v0.width, v0.height)) });
+          const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+          await pg.render({ canvasContext: x, viewport: vp }).promise; pages.push(bikinHalaman(c));
+        }
+      } else if (f.type.startsWith('image/')) pages.push(bikinHalaman(await dariFile(f)));
+    }
+    loading(false);
+    if (pages.length){ renderPages(); show('pages'); } else toast('Format tidak didukung. Pilih PDF atau gambar.');
+  } catch (e){ loading(false); toast('Gagal membuka file: ' + e.message); }
+}
+function pilihFile(reset, msg){
+  if (reset){ pages = []; structuredOut = null; $('#judul').value = ''; $('#ocrPreview').hidden = true; }
+  if (msg) toast(msg); $('#inFile').click();
+}
+$('#inFile').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) imporFile(f); };
+$('#pImp').onclick = () => pilihFile(false);
+function jalanMode(k){ pages = []; structuredOut = null; $('#judul').value = ''; $('#ocrPreview').hidden = true; setMode(k); bukaKamera(); }
+function mulaiDengan(msg){ jalanAlat('pdf'); toast(msg); }
+
+function gabungKartu(){
+  const n = pages.length, A = 1240, B = 1754, c = document.createElement('canvas'); c.width = A; c.height = B;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, A, B);
+  [pages[n-2], pages[n-1]].forEach((p, i) => {
+    const s = process(p.warped, p, 1100), r = Math.min(900/s.width, 560/s.height), w = s.width*r, h = s.height*r, y = i ? B/2 + 60 : B/2 - 60 - h;
+    x.drawImage(s, (A-w)/2, y, w, h); x.strokeStyle = '#cbd5e1'; x.lineWidth = 2; x.strokeRect((A-w)/2, y, w, h);
+  });
+  pages.splice(n-2, 2, bikinHalaman(c));
+}
+function lembarPasFoto(cv, p){
+  const s = process(cv, p, 1000), sh = document.createElement('canvas'); sh.width = 1200; sh.height = 1800;
+  const x = sh.getContext('2d'), pw = 354, ph = 472, g = 24, cols = 3, rows = 3, x0 = (1200 - (cols*pw + (cols-1)*g))/2, y0 = (1800 - (rows*ph + (rows-1)*g))/2;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 1200, 1800);
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++){ const px = x0 + q*(pw+g), py = y0 + r*(ph+g); x.drawImage(s, px, py, pw, ph); x.strokeStyle = '#94a3b8'; x.lineWidth = 1; x.strokeRect(px, py, pw, ph); }
+  return bikinHalaman(sh);
+}
+$('#eOk').onclick = () => {
+  const wasEdit = editIdx >= 0, c0 = cur;
+  if (c0.book && !wasEdit){
+    const W = c0.warped, hw = W.width >> 1, mk = sx => { const c = document.createElement('canvas'); c.width = hw; c.height = W.height; c.getContext('2d').drawImage(W, sx, 0, hw, W.height, 0, 0, hw, W.height); return c; };
+    [mk(0), mk(hw)].forEach(c => { const p = Object.assign({}, c0, { warped: c, book: false }); p.th = process(c, p, 320).toDataURL('image/jpeg', .78); pages.push(p); });
+  } else if (c0.pas && !wasEdit){ pages.push(lembarPasFoto(c0.warped, c0)); }
+  else { c0.th = process(c0.warped, c0, 320).toDataURL('image/jpeg', .78); if (wasEdit) pages[editIdx] = c0; else pages.push(c0); }
+  cur = null; editIdx = -1;
+  if (c0.id && !wasEdit){
+    idN++;
+    if (idN === 1){ renderPages(); show('pages'); toast('Sekarang foto sisi belakang kartu.'); bukaKamera(); return; }
+    gabungKartu(); idN = 0;
+  }
+  renderPages(); show('pages'); if (camMulti && !wasEdit) bukaKamera();
+};
+function olahPiksel(fn){
+  if (!cur || !cur.warped) return; if (!cur.w0) cur.w0 = salin(cur.warped);
+  const c = salin(cur.warped), x = c.getContext('2d', { willReadFrequently: true }), im = x.getImageData(0, 0, c.width, c.height);
+  fn(im.data, c.width, c.height); x.putImageData(im, 0, 0); cur.warped = c; preview();
+}
+$('#eClean').onclick = () => olahPiksel(d => { for (let i = 0; i < d.length; i += 4){ const mx = Math.max(d[i], d[i+1], d[i+2]), mn = Math.min(d[i], d[i+1], d[i+2]); if (mx > 90 && (mx - mn)/mx > .3){ d[i] = d[i+1] = d[i+2] = 255; } } });
+$('#eRest').onclick = () => olahPiksel((d, w, h) => {
+  const lv = [0, 1, 2].map(ch => { const hs = new Int32Array(256); for (let i = ch; i < d.length; i += 4) hs[d[i]]++; const n = w*h; let a = 0, lo = 0, hi = 255; for (let v = 0; v < 256; v++){ a += hs[v]; if (a >= n*.01){ lo = v; break; } } a = 0; for (let v = 255; v >= 0; v--){ a += hs[v]; if (a >= n*.01){ hi = v; break; } } return [lo, Math.max(lo + 20, hi)]; });
+  for (let i = 0; i < d.length; i += 4){
+    for (let ch = 0; ch < 3; ch++) d[i+ch] = Math.max(0, Math.min(255, (d[i+ch] - lv[ch][0])*255/(lv[ch][1] - lv[ch][0])));
+    const l = .299*d[i] + .587*d[i+1] + .114*d[i+2]; for (let ch = 0; ch < 3; ch++) d[i+ch] = Math.max(0, Math.min(255, l + (d[i+ch] - l)*1.2));
+  }
+});
+$('#eRst').onclick = () => { if (cur && cur.w0){ cur.warped = cur.w0; cur.w0 = null; preview(); } };
+
+function bukaTtd(i){
+  const pg = pages[i]; if (!pg) return; let pos = [.75, .88], has = false;
+  modal('<h2>Tanda Tangan</h2><p class="sub" style="margin:4px 0 8px">1. Tanda tangani di kotak. 2. Ketuk pratinjau untuk menempatkan.</p><canvas id="sgPad" width="320" height="130" style="width:100%;border:1px dashed var(--ln);border-radius:10px;background:#fff;touch-action:none"></canvas><canvas id="sgPv" style="width:100%;margin-top:10px;border-radius:8px;border:1px solid var(--ln)"></canvas><div class="row"><button id="sgClr">Hapus</button><button class="p" id="sgOk">Terapkan</button></div>', m => {
+    const pad = m.querySelector('#sgPad'), pv = m.querySelector('#sgPv'), px = pad.getContext('2d'), base = process(pg.warped, pg, 640);
+    px.lineWidth = 2.6; px.lineCap = 'round'; px.lineJoin = 'round'; px.strokeStyle = '#0b1f6b'; pv.width = base.width; pv.height = base.height;
+    const draw = () => { const x = pv.getContext('2d'); x.drawImage(base, 0, 0); if (has){ const w = pv.width*.3, h = w*pad.height/pad.width; x.drawImage(pad, pos[0]*pv.width - w/2, pos[1]*pv.height - h/2, w, h); } };
+    draw(); let dr = false; const pt = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left)*pad.width/r.width, (e.clientY - r.top)*pad.height/r.height]; };
+    pad.onpointerdown = e => { dr = true; pad.setPointerCapture(e.pointerId); const p = pt(e); px.beginPath(); px.moveTo(p[0], p[1]); px.lineTo(p[0] + .1, p[1]); px.stroke(); };
+    pad.onpointermove = e => { if (!dr) return; const p = pt(e); px.lineTo(p[0], p[1]); px.stroke(); has = true; draw(); };
+    pad.onpointerup = () => { dr = false; };
+    pv.onpointerdown = e => { const r = pv.getBoundingClientRect(); pos = [(e.clientX - r.left)/r.width, (e.clientY - r.top)/r.height]; draw(); };
+    m.querySelector('#sgClr').onclick = () => { px.clearRect(0, 0, pad.width, pad.height); has = false; draw(); };
+    m.querySelector('#sgOk').onclick = () => {
+      if (!has){ toast('Buat tanda tangan terlebih dahulu.'); return; }
+      const W = pg.warped, x = W.getContext('2d'), w = W.width*.3, h = w*pad.height/pad.width; x.drawImage(pad, pos[0]*W.width - w/2, pos[1]*W.height - h/2, w, h);
+      pg.th = process(pg.warped, pg, 320).toDataURL('image/jpeg', .78); renderPages(); closeModal(); toast('Tanda tangan ditambahkan.');
+    };
+  });
+}
+function bukaTandaAir(){
+  if (!pages.length){ toast('Tambahkan halaman terlebih dahulu.'); return; }
+  modal('<h2>Tanda Air</h2><input id="waTx" maxlength="40" placeholder="Teks, mis. RAHASIA" style="margin-top:10px"><div class="row"><button id="waX">Batal</button><button class="p" id="waOk">Terapkan ke semua halaman</button></div>', m => {
+    m.querySelector('#waX').onclick = closeModal;
+    m.querySelector('#waOk').onclick = () => {
+      const t = m.querySelector('#waTx').value.trim(); if (!t){ toast('Isi teks tanda air.'); return; }
+      pages.forEach(p => { const W = p.warped, x = W.getContext('2d'), s = Math.min(W.width, W.height)*.12; x.save(); x.translate(W.width/2, W.height/2); x.rotate(-Math.atan2(W.height, W.width)*.8); x.globalAlpha = .18; x.fillStyle = '#64748b'; x.font = `800 ${s}px 'Plus Jakarta Sans',sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 0); x.restore(); p.th = process(p.warped, p, 320).toDataURL('image/jpeg', .78); });
+      renderPages(); closeModal(); toast('Tanda air diterapkan.');
+    };
+  });
+}
+$('#pWm').onclick = bukaTandaAir;
+function terjemahkan(){
+  if (!pages.length){ toast('Belum ada halaman.'); return; }
+  modal('<h2>Terjemahkan</h2><select id="trL" style="margin-top:10px"><option value="en">Inggris</option><option value="id">Indonesia</option><option value="ar">Arab</option><option value="zh-CN">Mandarin</option><option value="ja">Jepang</option></select><div class="row"><button id="trX">Tutup</button><button class="p" id="trGo">Terjemahkan</button></div><div id="trR" class="warn" hidden style="white-space:pre-wrap"></div>', m => {
+    m.querySelector('#trX').onclick = closeModal;
+    m.querySelector('#trGo').onclick = async () => {
+      const L = m.querySelector('#trL').value, r = m.querySelector('#trR');
+      try {
+        loading(true, 'Membaca teks...'); if (!structuredOut) await jalankanOcrInternal();
+        const raw = (structuredOut && structuredOut.rawText || '').trim(); if (!raw){ loading(false); toast('Teks tidak terbaca.'); return; }
+        loading(true, 'Menerjemahkan...'); const parts = raw.match(/[\s\S]{1,420}(\s|$)/g) || [raw]; let out = '';
+        for (const p of parts.slice(0, 12)){ const j = await (await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(p) + '&langpair=Autodetect|' + L)).json(); out += (j.responseData && j.responseData.translatedText || p) + ' '; }
+        loading(false); r.hidden = false; r.textContent = out.trim();
+      } catch (e){ loading(false); toast('Gagal menerjemahkan: ' + e.message); }
+    };
+  });
+}
+$('#pTr').onclick = terjemahkan;
+
 </script>
 </body>
 </html>

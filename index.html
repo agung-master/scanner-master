@@ -8,7 +8,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbxtiKrF8oeCf9-MyJzcARMYWP_EIF5xc91W2iz0OdakC0I6s2wY2mJCE0PaXuWjqe81/exec';
+const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbw9CvCsddp8f1X0-ERizS0wVKL5RdX29tWXkvMWO-_thIA-ocUEYl8o44Vhi5j-XFus/exec';
 (function(){
   if (window.google && window.google.script && window.google.script.run) return;
   const url = String(URL_CODE_GS || '').trim();
@@ -42,87 +42,111 @@ const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbxtiKrF8oeCf9-MyJzc
   }
 }
 *{box-sizing:border-box;margin:0}
-body{font:14px/1.55 'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
-.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(14px,3vw,24px)}
-header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--sf) 90%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--ln)}
-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px;height:62px}
+body{font:14px/1.55 'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;overflow-x:hidden}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(18px,5vw,28px)}
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--sf) 92%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--ln)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:62px;padding-top:8px;padding-bottom:8px}
 .brand{font:800 20px/1 'Plus Jakarta Sans',sans-serif;letter-spacing:-.02em;white-space:nowrap}
 .tabs{display:flex;gap:18px;align-items:center}
-.tabs button{border:0;background:none;padding:6px 2px;font:600 14px 'DM Sans',sans-serif;color:var(--mut);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button{border:0;background:none;padding:8px 4px;font:600 14px 'DM Sans',sans-serif;color:var(--mut);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;border-radius:0}
 .tabs button.on{color:var(--ink);border-bottom-color:var(--acc)}
-button{font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--ln);background:var(--sf);color:var(--ink);padding:9px 15px;border-radius:10px;transition:background .15s,transform .1s;white-space:nowrap}
+button{font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--ln);background:var(--sf);color:var(--ink);padding:10px 15px;border-radius:10px;transition:background .15s,transform .1s;white-space:nowrap;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:hover:not(:disabled){background:var(--sf2)}
 button.p{background:var(--pri);color:var(--ptx);border-color:var(--pri)}
 button.p:hover:not(:disabled){opacity:.92;background:var(--pri)}
 button.d{color:var(--dng)}
 button:disabled{opacity:.45;cursor:not-allowed}
-input,select{font:inherit;width:100%;padding:9px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--sf);color:var(--ink)}
+input,select{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--sf);color:var(--ink);min-height:42px}
 .screen{display:none;padding:24px 0 96px}
 .screen.on{display:block}
 h1,h2,h3{font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;letter-spacing:-.015em}
-h1{font-size:clamp(26px,4vw,34px);line-height:1.15}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.18}
 h2{font-size:18px;line-height:1.25}
-.lead{color:var(--mut);margin:6px 0 18px;max-width:64ch}
-.sub{color:var(--mut);font-size:12.5px}
+.lead{color:var(--mut);margin:8px 0 20px;max-width:64ch;line-height:1.55}
+.sub{color:var(--mut);font-size:12.5px;overflow-wrap:anywhere}
 .mono{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
-.kpi{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:14px 16px}
-.kpi .val{font:700 22px/1.2 'JetBrains Mono',monospace;margin-top:4px;font-variant-numeric:tabular-nums}
-.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:14px 16px}
+.kpi .val{font:700 22px/1.2 'JetBrains Mono',monospace;margin-top:6px;font-variant-numeric:tabular-nums}
+.tools{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
 .tools input{flex:1;min-width:220px}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip{padding:6px 12px;font-size:12.5px;border-radius:8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:7px 12px;font-size:12.5px;border-radius:8px;min-height:36px}
 .chip.on{background:var(--pri);color:var(--ptx);border-color:var(--pri)}
-.list{display:grid;gap:12px}
+.list{display:grid;gap:14px}
 @media(min-width:860px){.list{grid-template-columns:1fr 1fr}}
-.doc{display:flex;gap:14px;background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:15px;box-shadow:var(--sh);align-items:flex-start}
-.bdg{flex:none;width:48px;height:58px;border-radius:9px;display:grid;place-items:center;font:800 11px 'Plus Jakarta Sans',sans-serif;color:#fff}
+.doc{display:flex;gap:14px;background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:16px;box-shadow:var(--sh);align-items:flex-start}
+.bdg{flex:none;width:48px;height:58px;border-radius:10px;display:grid;place-items:center;font:800 11px 'Plus Jakarta Sans',sans-serif;color:#fff}
 .in{flex:1;min-width:0}
-.in b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.act{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
-.act button{padding:6px 11px;font-size:12.5px;border-radius:8px}
-.empty{text-align:center;color:var(--mut);padding:48px 16px;border:1px dashed var(--ln);border-radius:14px;background:var(--sf)}
+.in b{display:block;font-size:15px;line-height:1.35;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.act{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.act button{padding:7px 12px;font-size:12.5px;border-radius:9px;min-height:38px}
+.empty{text-align:center;color:var(--mut);padding:48px 18px;border:1px dashed var(--ln);border-radius:16px;background:var(--sf)}
 .split{display:grid;gap:18px}
 @media(min-width:900px){.split{grid-template-columns:minmax(0,1.25fr) minmax(330px,.75fr);align-items:start}}
-.card{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:18px;box-shadow:var(--sh)}
-.stage{display:flex;justify-content:center;align-items:center;background:#020617;border-radius:14px;padding:12px;min-height:240px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:18px;box-shadow:var(--sh)}
+.stage{display:flex;justify-content:center;align-items:center;background:#020617;border-radius:16px;padding:12px;min-height:240px}
 canvas{max-width:100%;display:block;touch-action:none}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.row>*{flex:1;min-width:110px}
-label.sl{display:block;margin-top:12px;font-weight:600;font-size:12.5px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.row>*{flex:1;min-width:115px}
+label.sl{display:block;margin-top:14px;font-weight:600;font-size:12.5px}
 label.sl output{float:right;color:var(--mut);font-family:'JetBrains Mono',monospace}
-input[type=range]{padding:0;accent-color:var(--acc)}
-.warn{background:var(--asoft);border:1px solid var(--acc);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:12.5px;margin:10px 0}
+input[type=range]{padding:0;min-height:auto;accent-color:var(--acc)}
+.warn{background:var(--asoft);border:1px solid var(--acc);color:var(--ink);border-radius:12px;padding:11px 13px;font-size:12.5px;margin:12px 0;line-height:1.45}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:12px}
 .pg{position:relative;background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:8px}
 .pg img{width:100%;border-radius:7px;display:block;aspect-ratio:3/4;object-fit:contain;background:var(--sf2);cursor:pointer}
 .pg em{position:absolute;left:12px;top:12px;background:var(--ink);color:var(--bg);border-radius:6px;padding:2px 7px;font:700 11px 'JetBrains Mono',monospace;font-style:normal}
-.pg div{display:flex;gap:4px;margin-top:6px}.pg button{flex:1;padding:4px 0;font-size:12px}
+.pg div{display:flex;gap:4px;margin-top:6px}.pg button{flex:1;padding:5px 0;font-size:12px;min-height:32px}
 .barChart{display:grid;gap:10px;margin-top:10px}
-.barRow .meta{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px}
+.barRow .meta{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;gap:8px}
 .barTrack{height:9px;background:var(--sf2);border-radius:99px;overflow:hidden}
 .barFill{height:100%;background:var(--acc);border-radius:99px}
 table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 table.tbl th,table.tbl td{padding:8px 10px;border-bottom:1px solid var(--ln);text-align:left}
-table.tbl th{background:var(--sf2);font-weight:700;font-size:12px}
-table.tbl input{border:1px solid transparent;background:transparent;padding:4px 6px;border-radius:6px}
+table.tbl th{background:var(--sf2);font-weight:700;font-size:12px;white-space:nowrap}
+table.tbl input{border:1px solid transparent;background:transparent;padding:6px 8px;border-radius:6px;min-height:34px}
 table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
-.ov{position:fixed;inset:0;background:rgba(2,6,23,.65);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
+.ov{position:fixed;inset:0;background:rgba(2,6,23,.65);display:none;align-items:center;justify-content:center;z-index:40;padding:18px}
 .ov.on{display:flex}
 .md{background:var(--sf);width:100%;max-width:440px;border-radius:16px;padding:20px;border:1px solid var(--ln)}
-#load{flex-direction:column;gap:12px;color:#fff;font-weight:600;z-index:50}
+#load{flex-direction:column;gap:12px;color:#fff;font-weight:600;z-index:50;text-align:center}
 .spin{width:36px;height:36px;border:4px solid #fff3;border-top-color:var(--acc);border-radius:50%;animation:r .8s linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}
-#toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:70;display:none;max-width:92%;font-size:13px;font-weight:600}
-#cam{position:fixed;inset:0;background:#000;z-index:60;display:none;color:#fff}
+#toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:70;display:none;max-width:92%;font-size:13px;font-weight:600;text-align:center}
+#cam{position:fixed;inset:0;background:#000;z-index:60;display:none;color:#fff;overflow:hidden}
 #cam.on{display:block}
-#cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.ctop{position:absolute;left:0;right:0;top:0;padding:14px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#000b,#0000)}
-.cbot{position:absolute;left:0;right:0;bottom:0;padding:22px;display:flex;justify-content:center;gap:16px;align-items:center;background:linear-gradient(#0000,#000c)}
-#shut{width:70px;height:70px;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.45)}
-.drop{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:30px 16px;border:2px dashed var(--ln);border-radius:14px;background:var(--sf);cursor:pointer;margin-bottom:14px}
+#cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1}
+#camOv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.ctop{position:absolute;left:0;right:0;top:0;z-index:3;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px;background:linear-gradient(rgba(0,0,0,.78),rgba(0,0,0,0));display:flex;flex-direction:column;gap:10px}
+.ctop-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ctop-r{display:flex;gap:8px;align-items:center}
+.ctop button{background:rgba(15,23,42,.82);color:#fff;border:1px solid rgba(255,255,255,.22);padding:8px 14px;min-height:38px;border-radius:999px;font-size:13px}
+.ctop button.on{background:rgba(245,158,11,.24);border-color:rgba(245,158,11,.75);color:#fde68a}
+.cam-hint{align-self:center;background:rgba(2,6,23,.84);border:1px solid rgba(245,158,11,.45);color:#fef3c7;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:600;text-align:center;max-width:calc(100% - 16px);backdrop-filter:blur(6px)}
+.cam-hint.ok{background:rgba(6,78,59,.88);border-color:rgba(52,211,153,.7);color:#d1fae5}
+.cbot{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:20px 18px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:center;gap:10px;align-items:center;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.84))}
+#shut{width:72px;height:72px;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.45);padding:0;min-height:auto}
+#shut:active{transform:scale(.95)}
+.drop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:30px 18px;border:2px dashed var(--ln);border-radius:16px;background:var(--sf);cursor:pointer;margin-bottom:14px}
 .drop:hover{border-color:var(--acc)}
 [hidden]{display:none!important}
+@media(max-width:640px){
+  header .wrap{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:10px;gap:10px}
+  .brand{font-size:19px}
+  #btnScanTop{margin-left:auto;padding:8px 14px;font-size:13px;min-height:38px}
+  .tabs{order:3;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:8px;border-top:1px solid var(--ln)}
+  .tabs button{padding:8px 10px;border-bottom:0;border-radius:10px;background:var(--sf2);font-size:13px;min-height:36px}
+  .tabs button.on{background:var(--pri);color:var(--ptx)}
+  .screen{padding:18px 0 88px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kpi{padding:12px 14px}
+  .kpi .val{font-size:20px}
+  .doc{padding:15px;gap:12px}
+  .act button.p{flex:1 1 100%}
+  .act button:not(.p){flex:1 1 auto}
+  .card{padding:16px}
+}
 </style>
 </head>
 <body>
@@ -150,13 +174,13 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
 
 <!-- ANALITIK TERSTRUKTUR -->
 <section class="screen" id="detail">
-  <button id="dBack" style="margin-bottom:12px">← Kembali ke Dokumen</button>
+  <button id="dBack" style="margin-bottom:14px">← Kembali ke Dokumen</button>
   <h1 id="dTitle">Detail Terstruktur</h1>
   <p class="lead" id="dMeta"></p>
   <div class="kpis" id="dKpis"></div>
   <div class="split" style="margin-bottom:18px">
     <div class="card"><h2>Distribusi Kategori / Akun</h2><div class="barChart" id="dChart"></div></div>
-    <div class="card"><h2>Ringkasan Dokumen</h2><p id="dSummary" class="sub" style="margin-top:8px;font-size:13.5px;color:var(--ink)"></p>
+    <div class="card"><h2>Ringkasan Dokumen</h2><p id="dSummary" class="sub" style="margin-top:8px;font-size:13.5px;color:var(--ink);line-height:1.55"></p>
       <div class="row" style="margin-top:14px"><button id="dCsv">Ekspor CSV</button><button id="dXlsx" class="p">Ekspor Excel</button><button id="dJson">JSON</button></div>
     </div>
   </div>
@@ -173,11 +197,11 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
 <section class="screen" id="crop">
   <div class="split">
     <div><div class="stage" id="stageC"><canvas id="cv"></canvas></div>
-      <p class="sub" style="text-align:center;margin-top:8px">Geser titik emas untuk sudut dan titik putih untuk sisi.</p></div>
+      <p class="sub" style="text-align:center;margin-top:10px">Geser titik emas untuk sudut dan titik putih untuk sisi.</p></div>
     <div class="card"><h2>1. Potong & Luruskan</h2>
-      <div class="chips" id="cMode" style="margin-top:10px"><button class="chip on" data-m="persp">Perspektif</button><button class="chip" data-m="rect">Potong lurus</button></div>
+      <div class="chips" id="cMode" style="margin-top:12px"><button class="chip on" data-m="persp">Perspektif</button><button class="chip" data-m="rect">Potong lurus</button></div>
       <div class="row"><button id="cAuto">Deteksi Otomatis</button><button id="cReset">Seluruh Foto</button></div>
-      <label class="sl" style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="cTrim" checked style="width:auto"> Pangkas tepi tipis (1.5%) untuk buang bayangan meja</label>
+      <label class="sl" style="display:flex;gap:10px;align-items:flex-start;font-weight:500;line-height:1.45"><input type="checkbox" id="cTrim" style="width:auto;min-height:auto;margin-top:3px"> Pangkas tepi tipis (1.5%) hanya bila masih ada bayangan meja</label>
       <div class="row"><button id="tL">Putar Kiri</button><button id="tR">Putar Kanan</button><button id="tF">Balik</button></div>
       <div class="row"><button id="cBack">Batal</button><button class="p" id="cNext">Lanjut Kualitas</button></div>
     </div>
@@ -190,15 +214,15 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
     <div><div class="stage"><canvas id="pv"></canvas></div></div>
     <div class="card"><h2>2. Peningkatan Kualitas Scan</h2>
       <div id="qWarn" class="warn" hidden></div>
-      <div class="chips" id="chips" style="margin-top:10px">
+      <div class="chips" id="chips" style="margin-top:12px">
         <button class="chip on" data-f="clear">Dokumen Jelas</button>
         <button class="chip" data-f="sauvola">Hitam Putih Tajam</button>
         <button class="chip" data-f="gray">Abu-abu Kontras</button>
         <button class="chip" data-f="original">Asli</button>
       </div>
-      <label class="sl">Kecerahan <output id="oB">4</output><input type="range" id="sB" min="-40" max="40" value="4"></label>
-      <label class="sl">Kontras <output id="oC">16</output><input type="range" id="sC" min="-40" max="60" value="16"></label>
-      <label class="sl">Ketajaman Teks <output id="oH">50</output><input type="range" id="sH" min="0" max="100" value="50"></label>
+      <label class="sl">Kecerahan <output id="oB">6</output><input type="range" id="sB" min="-40" max="40" value="6"></label>
+      <label class="sl">Kontras <output id="oC">22</output><input type="range" id="sC" min="-40" max="60" value="22"></label>
+      <label class="sl">Ketajaman Teks <output id="oH">62</output><input type="range" id="sH" min="0" max="100" value="62"></label>
       <label class="sl">Luruskan Sudut <output id="oK">0</output><input type="range" id="sK" min="-15" max="15" step="0.2" value="0"></label>
       <div class="row"><button id="rotL">Putar Kiri</button><button id="rotR">Putar Kanan</button></div>
       <div class="row"><button id="eBack">Ubah Potongan</button><button class="p" id="eOk">Simpan Halaman</button></div>
@@ -210,18 +234,18 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
 <section class="screen" id="pages">
   <div class="split">
     <div>
-      <h2 style="margin-bottom:10px">Halaman <span class="sub" id="pCount"></span></h2>
+      <h2 style="margin-bottom:12px">Halaman <span class="sub" id="pCount"></span></h2>
       <div class="grid" id="grid"></div>
       <div class="row"><button id="pAdd">+ Tambah Halaman</button><button id="pBack">Beranda</button></div>
     </div>
     <div class="card">
       <h2>3. Struktur & Ekspor</h2>
       <label class="sl">Judul Dokumen</label>
-      <input type="text" id="judul" maxlength="100" placeholder="Mis. Kas Kecil September 2026">
-      <div class="row" style="margin-top:10px"><button id="pOcr">Ekstrak Teks & Struktur (OCR)</button></div>
+      <input type="text" id="judul" maxlength="100" placeholder="Mis. Kas Kecil September 2026" style="margin-top:6px">
+      <div class="row" style="margin-top:12px"><button id="pOcr">Ekstrak Teks & Struktur (OCR)</button></div>
       <div id="ocrPreview" class="warn" hidden></div>
       <label class="sl">Format File</label>
-      <select id="oFmt">
+      <select id="oFmt" style="margin-top:6px">
         <option value="pdf">PDF (Gambar Tajam + Tabel Terstruktur)</option>
         <option value="docx">Word (.docx)</option>
         <option value="xlsx">Excel (.xlsx)</option>
@@ -247,7 +271,7 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
     </div>
     <div class="card"><h2>Pengaturan</h2>
       <label class="sl">Tingkat Kompres</label>
-      <select id="kLv"><option value="ringan">Ringan</option><option value="seimbang" selected>Seimbang</option><option value="maksimal">Maksimal</option></select>
+      <select id="kLv" style="margin-top:6px"><option value="ringan">Ringan</option><option value="seimbang" selected>Seimbang</option><option value="maksimal">Maksimal</option></select>
       <div class="row"><button class="p" id="kAll">Kompres Semua</button></div>
       <div class="row"><button id="kZip">Unduh ZIP</button><button id="kClr" class="d">Kosongkan</button></div>
     </div>
@@ -255,9 +279,22 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
 </section>
 </main>
 
-<div id="cam"><video id="vid" playsinline muted autoplay></video>
-  <div class="ctop"><button id="bClose">Tutup</button><span>Arahkan ke dokumen dengan cahaya merata</span><button id="bGal">Galeri</button></div>
-  <div class="cbot"><button id="shut" aria-label="Ambil foto"></button></div>
+<div id="cam">
+  <video id="vid" playsinline muted autoplay></video>
+  <canvas id="camOv"></canvas>
+  <div class="ctop">
+    <div class="ctop-row">
+      <button id="bClose">Tutup</button>
+      <div class="ctop-r">
+        <button id="bGrid" class="on">Garis</button>
+        <button id="bGal">Galeri</button>
+      </div>
+    </div>
+    <div id="camHint" class="cam-hint">Arahkan kamera ke seluruh lembar dokumen</div>
+  </div>
+  <div class="cbot">
+    <button id="shut" aria-label="Ambil foto"></button>
+  </div>
 </div>
 <div class="ov" id="modal"><div class="md" id="mdBox"></div></div>
 <div class="ov" id="load"><div class="spin"></div><div id="loadTx">Memproses...</div></div>
@@ -421,7 +458,7 @@ function estimasiBg(d, w, h){
   const sc2 = Math.max(1, Math.max(w, h) / 180), sw = Math.max(8, Math.round(w/sc2)), sh = Math.max(8, Math.round(h/sc2));
   const ch = [0,1,2].map(() => new Float32Array(sw*sh));
   for (let sy = 0; sy < sh; sy++){ const oy = Math.min(h-1, ((sy+.5)*h/sh)|0); for (let sx = 0; sx < sw; sx++){ const ox = Math.min(w-1, ((sx+.5)*w/sw)|0), idx = (oy*w+ox)*4; for (let c = 0; c < 3; c++) ch[c][sy*sw+sx] = d[idx+c]; } }
-  const dr = Math.max(3, Math.round(Math.min(sw, sh) * .032)), br = Math.max(4, Math.round(Math.min(sw, sh) * .045));
+  const dr = Math.max(3, Math.round(Math.min(sw, sh) * .025)), br = Math.max(4, Math.round(Math.min(sw, sh) * .055));
   const sm = ch.map(c => boxBlurCh(dilateCh(c, sw, sh, dr), sw, sh, br));
   const out = new Uint8ClampedArray(w*h*4);
   for (let y = 0; y < h; y++){ const fyP = ((y+.5)/h)*sh-.5, y0 = Math.max(0, Math.min(sh-1, fyP|0)), y1 = Math.min(sh-1, y0+1), fy = Math.max(0, Math.min(1, fyP-y0));
@@ -447,13 +484,13 @@ function unsharp(d, w, h, amt){
   if (amt <= 0) return d;
   const n = w*h, lum = new Float32Array(n); for (let i = 0; i < n; i++) lum[i] = .299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
   const bl = boxBlurCh(lum, w, h, 1), out = new Uint8ClampedArray(d);
-  for (let i = 0; i < n; i++){ const det = lum[i]-bl[i]; if (Math.abs(det) < 2) continue; const b = det*amt, p = i*4; for (let c = 0; c < 3; c++) out[p+c] = Math.max(0, Math.min(255, Math.round(d[p+c]+b))); }
+  for (let i = 0; i < n; i++){ const det = lum[i]-bl[i]; if (Math.abs(det) < 1.5) continue; const b = Math.max(-48, Math.min(48, det*amt)), p = i*4; for (let c = 0; c < 3; c++) out[p+c] = Math.max(0, Math.min(255, Math.round(d[p+c]+b))); }
   return out;
 }
 function process(src, o, max){
   const k = Math.min(1, max / Math.max(src.width, src.height)), w = src.width*k, h = src.height*k, odd = o.rot % 2;
   const rw = Math.round(odd ? h : w), rh = Math.round(odd ? w : h), cv = document.createElement('canvas'); cv.width = rw; cv.height = rh;
-  const x = cv.getContext('2d'); if (o.sk){ x.fillStyle = '#fff'; x.fillRect(0,0,rw,rh); }
+  const x = cv.getContext('2d', { willReadFrequently: true }); if (o.sk){ x.fillStyle = '#fff'; x.fillRect(0,0,rw,rh); }
   x.imageSmoothingQuality = 'high'; x.translate(rw/2, rh/2); x.rotate(o.rot*Math.PI/2 + (o.sk||0)*Math.PI/180); x.drawImage(src, -w/2, -h/2, w, h); x.setTransform(1,0,0,1,0,0);
   if (o.f === 'original' && !o.b && !o.c && !o.sh) return cv;
   const im = x.getImageData(0, 0, rw, rh); let p = im.data;
@@ -462,8 +499,8 @@ function process(src, o, max){
     const bg = o.f === 'original' ? null : estimasiBg(p, rw, rh), ctr = 1 + o.c/100, bri = o.b*1.45, out = new Uint8ClampedArray(p.length);
     for (let i = 0; i < p.length; i += 4){
       let r = p[i], g = p[i+1], b = p[i+2];
-      if (bg){ r = Math.min(255, r/Math.max(52, bg[i])*246); g = Math.min(255, g/Math.max(52, bg[i+1])*246); b = Math.min(255, b/Math.max(52, bg[i+2])*246);
-        const ct = v => v >= 224 ? 255 : v >= 198 ? 198 + (v-198)/26*57 : Math.round(Math.pow(v/198, 1.18)*198); r = ct(r); g = ct(g); b = ct(b); }
+      if (bg){ r = Math.min(255, r/Math.max(48, bg[i])*252); g = Math.min(255, g/Math.max(48, bg[i+1])*252); b = Math.min(255, b/Math.max(48, bg[i+2])*252);
+        const ct = v => v >= 214 ? 255 : v >= 186 ? 186 + (v-186)/28*69 : Math.round(Math.pow(v/186, 1.24)*186); r = ct(r); g = ct(g); b = ct(b); }
       if (o.f === 'gray') r = g = b = .299*r+.587*g+.114*b;
       out[i] = Math.max(0, Math.min(255, Math.round((r-128)*ctr+128+bri)));
       out[i+1] = Math.max(0, Math.min(255, Math.round((g-128)*ctr+128+bri)));
@@ -471,16 +508,16 @@ function process(src, o, max){
     }
     p = out;
   }
-  const shAmt = (o.f === 'clear' || o.f === 'gray') ? Math.max(.35, (o.sh || 50)/100) : (o.sh || 0)/100;
+  const shAmt = (o.f === 'clear' || o.f === 'gray') ? Math.max(.42, (o.sh || 62)/100) : (o.sh || 0)/100;
   if (shAmt > 0) p = unsharp(p, rw, rh, shAmt);
   im.data.set(p); x.putImageData(im, 0, 0); return cv;
 }
 
-/* ===== Kamera & Upload ===== */
-let stream = null;
+/* ===== Kamera, Deteksi Kertas Real-time & Upload ===== */
+let stream = null, camRaf = 0, camGrid = true, camQuad = null, camDet = false, camSamp = null;
 function mulaiScan(){
   pages = []; structuredOut = null; $('#judul').value = ''; $('#ocrPreview').hidden = true;
-  modal('<h2>Ambil Dokumen</h2><p class="sub" style="margin:6px 0 14px">Gunakan kamera langsung atau unggah foto dari perangkat.</p><div class="row"><button id="mCam" class="p">Kamera</button><button id="mGal">Galeri / File</button></div>', m => {
+  modal('<h2>Ambil Dokumen</h2><p class="sub" style="margin:6px 0 14px">Gunakan kamera langsung dengan deteksi tepi kertas otomatis atau unggah foto dari galeri.</p><div class="row"><button id="mCam" class="p">Kamera</button><button id="mGal">Galeri / File</button></div>', m => {
     m.querySelector('#mCam').onclick = () => { closeModal(); bukaKamera(); };
     m.querySelector('#mGal').onclick = () => { closeModal(); $('#inGal').click(); };
   });
@@ -488,36 +525,143 @@ function mulaiScan(){
 $('#btnScanTop').onclick = mulaiScan;
 $('#pAdd').onclick = () => $('#inGal').click();
 $('#inGal').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) muatFoto(f); };
+$('#bGrid').onclick = () => { camGrid = !camGrid; $('#bGrid').classList.toggle('on', camGrid); };
+
+function deteksiQuadCanvas(c){
+  const k = Math.min(1, 220/Math.max(c.width, c.height)), w = Math.max(24, Math.round(c.width*k)), h = Math.max(24, Math.round(c.height*k));
+  const t = document.createElement('canvas'); t.width = w; t.height = h; const tx = t.getContext('2d', { willReadFrequently: true }); tx.drawImage(c, 0, 0, w, h);
+  const d = tx.getImageData(0, 0, w, h).data, n = w*h, lum = new Float32Array(n), hist = new Int32Array(256);
+  for (let i = 0; i < n; i++){ lum[i] = .299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2]; hist[Math.min(255, Math.max(0, lum[i]|0))]++; }
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i*hist[i];
+  let sb = 0, wb = 0, bv = 0, thr = 140;
+  for (let i = 0; i < 256; i++){ wb += hist[i]; if (!wb) continue; const wf = n-wb; if (!wf) break; sb += i*hist[i]; const v = wb*wf*Math.pow(sb/wb - (sum-sb)/wf, 2); if (v > bv){ bv = v; thr = i; } }
+  const eThr = Math.max(108, Math.min(195, thr));
+  const vis = new Uint8Array(n), q = new Int32Array(n);
+  let best = null, bCnt = 0;
+  for (let y = 2; y < h-2; y++) for (let x = 2; x < w-2; x++){
+    const st = y*w+x; if (vis[st] || lum[st] <= eThr) continue;
+    let hd = 0, tl = 0; q[tl++] = st; vis[st] = 1;
+    let cCnt = 0, minX = w, maxX = 0, minY = h, maxY = 0;
+    let tlp = [x,y], trp = [x,y], brp = [x,y], blp = [x,y], s1 = 1e9, s2 = -1e9, s3 = -1e9, s4 = -1e9;
+    while (hd < tl){
+      const idx = q[hd++], cx = idx % w, cy = (idx/w)|0; cCnt++;
+      if (cx < minX) minX = cx; if (cx > maxX) maxX = cx; if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+      if (cx+cy < s1){ s1 = cx+cy; tlp = [cx,cy]; }
+      if (cx-cy > s2){ s2 = cx-cy; trp = [cx,cy]; }
+      if (cx+cy > s3){ s3 = cx+cy; brp = [cx,cy]; }
+      if (cy-cx > s4){ s4 = cy-cx; blp = [cx,cy]; }
+      if (cx > 1 && !vis[idx-1] && lum[idx-1] > eThr){ vis[idx-1]=1; q[tl++]=idx-1; }
+      if (cx < w-2 && !vis[idx+1] && lum[idx+1] > eThr){ vis[idx+1]=1; q[tl++]=idx+1; }
+      if (cy > 1 && !vis[idx-w] && lum[idx-w] > eThr){ vis[idx-w]=1; q[tl++]=idx-w; }
+      if (cy < h-2 && !vis[idx+w] && lum[idx+w] > eThr){ vis[idx+w]=1; q[tl++]=idx+w; }
+    }
+    if (cCnt > bCnt){ bCnt = cCnt; best = { cCnt, corners: [tlp, trp, brp, blp], bw: maxX-minX, bh: maxY-minY }; }
+  }
+  if (!best) return { quad: [[.04,.04],[.96,.04],[.96,.96],[.04,.96]], detected: false, cov: 0 };
+  const cov = best.cCnt / n;
+  if (cov < .12 || cov > .96 || best.bw < w*.22 || best.bh < h*.22) return { quad: [[.04,.04],[.96,.04],[.96,.96],[.04,.96]], detected: false, cov };
+  const cx = best.corners.reduce((a,p)=>a+p[0],0)/4, cy = best.corners.reduce((a,p)=>a+p[1],0)/4;
+  const pad = best.corners.map(([px, py]) => [
+    Math.max(0, Math.min(w-1, cx + (px-cx)*1.028)) / w,
+    Math.max(0, Math.min(h-1, cy + (py-cy)*1.028)) / h
+  ]);
+  return { quad: pad, detected: true, cov };
+}
+
+function startCamLoop(){
+  stopCamLoop();
+  let last = 0;
+  if (!camSamp) camSamp = document.createElement('canvas');
+  const sx = camSamp.getContext('2d', { willReadFrequently: true });
+  const loop = now => {
+    const v = $('#vid'), ov = $('#camOv');
+    if (v && ov && v.readyState >= 2 && v.videoWidth > 0 && sx){
+      const cw = ov.clientWidth, ch = ov.clientHeight;
+      if (cw > 0 && ch > 0){
+        if (ov.width !== cw || ov.height !== ch){ ov.width = cw; ov.height = ch; }
+        if (now - last >= 135){
+          last = now;
+          const sc0 = Math.min(1, 180 / Math.max(v.videoWidth, v.videoHeight));
+          const dw = Math.max(32, Math.round(v.videoWidth*sc0)), dh = Math.max(32, Math.round(v.videoHeight*sc0));
+          if (camSamp.width !== dw || camSamp.height !== dh){ camSamp.width = dw; camSamp.height = dh; }
+          sx.drawImage(v, 0, 0, dw, dh);
+          const res = deteksiQuadCanvas(camSamp);
+          camDet = res.detected;
+          if (res.detected){
+            camQuad = camQuad ? res.quad.map(([nx, ny], i) => [camQuad[i][0]*.62+nx*.38, camQuad[i][1]*.62+ny*.38]) : res.quad;
+          } else {
+            camQuad = null;
+          }
+          const hEl = $('#camHint');
+          if (hEl){
+            hEl.textContent = camDet ? 'Kertas terdeteksi — siap potret' : 'Arahkan kamera ke seluruh lembar dokumen';
+            hEl.classList.toggle('ok', camDet);
+          }
+        }
+        const ctx = ov.getContext('2d');
+        ctx.clearRect(0, 0, cw, ch);
+        const vr = v.videoWidth / v.videoHeight, cr = cw / ch;
+        let rw = cw, rh = ch, ox = 0, oy = 0;
+        if (vr > cr){ rh = cw / vr; oy = (ch - rh)/2; } else { rw = ch * vr; ox = (cw - rw)/2; }
+        if (camGrid){
+          ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1;
+          [1/3, 2/3].forEach(f => {
+            ctx.beginPath(); ctx.moveTo(ox+rw*f, oy); ctx.lineTo(ox+rw*f, oy+rh); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(ox, oy+rh*f); ctx.lineTo(ox+rw, oy+rh*f); ctx.stroke();
+          });
+          ctx.restore();
+        }
+        if (camDet && camQuad){
+          const pts = camQuad.map(([nx, ny]) => [ox + nx*rw, oy + ny*rh]);
+          ctx.save();
+          ctx.fillStyle = 'rgba(2,6,23,.42)';
+          ctx.beginPath(); ctx.rect(0, 0, cw, ch);
+          ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath();
+          ctx.fill('evenodd');
+          ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+          ctx.fillStyle = 'rgba(16,185,129,.12)'; ctx.fill();
+          ctx.lineWidth = 2.5; ctx.strokeStyle = '#34d399'; ctx.stroke();
+          const bLen = Math.min(26, Math.max(14, Math.min(rw, rh)*.06));
+          ctx.lineWidth = 4; ctx.strokeStyle = '#6ee7b7';
+          pts.forEach((p, i) => {
+            const pv = pts[(i+3)%4], nx = pts[(i+1)%4];
+            const a1 = Math.atan2(pv[1]-p[1], pv[0]-p[0]), a2 = Math.atan2(nx[1]-p[1], nx[0]-p[0]);
+            ctx.beginPath(); ctx.moveTo(p[0]+Math.cos(a1)*bLen, p[1]+Math.sin(a1)*bLen);
+            ctx.lineTo(p[0], p[1]); ctx.lineTo(p[0]+Math.cos(a2)*bLen, p[1]+Math.sin(a2)*bLen); ctx.stroke();
+          });
+          ctx.restore();
+        } else {
+          const mx = ox + rw*.07, my = oy + rh*.07, mw = rw*.86, mh = rh*.86;
+          ctx.save(); ctx.strokeStyle = 'rgba(245,158,11,.65)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+          ctx.strokeRect(mx, my, mw, mh); ctx.restore();
+        }
+      }
+    }
+    if (stream) camRaf = requestAnimationFrame(loop);
+  };
+  camRaf = requestAnimationFrame(loop);
+}
+function stopCamLoop(){ if (camRaf) cancelAnimationFrame(camRaf); camRaf = 0; camQuad = null; camDet = false; }
+
 async function bukaKamera(){
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('#inGal').click();
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    $('#cam').classList.add('on'); $('#vid').srcObject = stream; await $('#vid').play(); }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    $('#cam').classList.add('on'); $('#vid').srcObject = stream; await $('#vid').play(); startCamLoop();
+  }
   catch (e){ toast('Kamera tidak tersedia, pilih foto dari galeri.'); $('#inGal').click(); }
 }
-function tutupKamera(){ if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('#cam').classList.remove('on'); }
+function tutupKamera(){ stopCamLoop(); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('#cam').classList.remove('on'); }
 $('#bClose').onclick = tutupKamera;
 $('#bGal').onclick = () => { tutupKamera(); $('#inGal').click(); };
 $('#shut').onclick = () => {
   const v = $('#vid'); if (!v.videoWidth) return;
+  const locked = camDet && camQuad ? camQuad.map(p => p.slice()) : null;
   const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
-  tutupKamera(); buatCur(c);
+  tutupKamera(); buatCur(c, locked);
 };
 
-function deteksiBatas(c){
-  const k = Math.min(1, 260/Math.max(c.width, c.height)), w = Math.max(20, Math.round(c.width*k)), h = Math.max(20, Math.round(c.height*k));
-  const t = document.createElement('canvas'); t.width = w; t.height = h; const tx = t.getContext('2d'); tx.drawImage(c, 0, 0, w, h);
-  const d = tx.getImageData(0, 0, w, h).data, lum = new Float32Array(w*h), hist = new Int32Array(256);
-  for (let i = 0; i < w*h; i++){ lum[i] = .299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2]; hist[lum[i]|0]++; }
-  let sum = 0; for (let i = 0; i < 256; i++) sum += i*hist[i];
-  let sb = 0, wb = 0, bv = 0, thr = 135;
-  for (let i = 0; i < 256; i++){ wb += hist[i]; if (!wb) continue; const wf = w*h-wb; if (!wf) break; sb += i*hist[i]; const v = wb*wf*Math.pow(sb/wb - (sum-sb)/wf, 2); if (v > bv){ bv = v; thr = i; } }
-  let tl=[w,h], tr=[0,h], br=[0,0], bl=[w,0], s1=1e9, s2=-1e9, s3=-1e9, s4=-1e9, cnt = 0;
-  for (let y = 2; y < h-2; y++) for (let x = 2; x < w-2; x++) if (lum[y*w+x] > thr){ cnt++;
-    if (x+y < s1){ s1 = x+y; tl = [x, y]; } if (x-y > s2){ s2 = x-y; tr = [x, y]; } if (x+y > s3){ s3 = x+y; br = [x, y]; } if (y-x > s4){ s4 = y-x; bl = [x, y]; } }
-  const fr = cnt/(w*h);
-  if (fr < .12 || fr > .96) return [[.05,.05],[.95,.05],[.95,.95],[.05,.95]];
-  return [tl, tr, br, bl].map(p => [p[0]/w, p[1]/h]);
-}
+function deteksiBatas(c){ return deteksiQuadCanvas(c).quad; }
 function muatFoto(f){
   loading(true, 'Membuka foto...');
   const u = URL.createObjectURL(f), im = new Image();
@@ -528,9 +672,9 @@ function muatFoto(f){
   };
   im.src = u;
 }
-function buatCur(c){
-  const q = deteksiBatas(c);
-  cur = { src: c, corners: q.map(p => [p[0]*c.width, p[1]*c.height]), mode: 'persp', f: 'clear', b: 4, c: 16, sh: 50, rot: 0, sk: 0 };
+function buatCur(c, lockedQuad){
+  const q = lockedQuad || deteksiBatas(c);
+  cur = { src: c, corners: q.map(p => [p[0]*c.width, p[1]*c.height]), mode: 'persp', f: 'clear', b: 6, c: 22, sh: 62, rot: 0, sk: 0 };
   editIdx = -1; bukaCrop();
 }
 
@@ -550,16 +694,54 @@ function drawCrop(){
 const ptr = e => { const cv = $('#cv'), r = cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width, (e.clientY-r.top)*cv.height/r.height]; };
 $('#cv').onpointerdown = e => { const p = ptr(e); let best = -1, bd = 1e9; handles().forEach((h, i) => { const d = Math.hypot(h[0]-p[0], h[1]-p[1]); if (d < bd){ bd = d; best = i; } }); if (bd < 55){ drag = best; dStart = { p, c: cur.corners.map(c => c.slice()) }; $('#cv').setPointerCapture(e.pointerId); } };
 $('#cv').onpointermove = e => { if (drag < 0) return; const p = ptr(e), W = cur.src.width, H = cur.src.height, cl = (v, a, b) => Math.max(a, Math.min(b, v));
-  const ix = cl(p[0]/sc, 0, W), iy = cl(p[1]/sc, 0, H); if (drag < 4) cur.corners[drag] = [ix, iy]; else { const a = drag-4, b = (a+1)%4; const dx = (p[0]-dStart.p[0])/sc, dy = (p[1]-dStart.p[1])/sc; cur.corners[a] = [cl(dStart.c[a][0]+dx,0,W), cl(dStart.c[a][1]+dy,0,H)]; cur.corners[b] = [cl(dStart.c[b][0]+dx,0,W), cl(dStart.c[b][1]+dy,0,H)]; } drawCrop(); };
+  const ix = cl(p[0]/sc, 0, W), iy = cl(p[1]/sc, 0, H);
+  if (drag < 4){
+    if (cur.mode === 'rect'){
+      const opp = (drag + 2) % 4, ax = drag % 2 === 0 ? (drag + 1) % 4 : (drag + 3) % 4, ay = drag % 2 === 0 ? (drag + 3) % 4 : (drag + 1) % 4;
+      cur.corners[drag] = [ix, iy];
+      cur.corners[ax][1] = iy; cur.corners[ax][0] = cur.corners[opp][0];
+      cur.corners[ay][0] = ix; cur.corners[ay][1] = cur.corners[opp][1];
+    } else {
+      cur.corners[drag] = [ix, iy];
+    }
+  } else { const a = drag-4, b = (a+1)%4; const dx = (p[0]-dStart.p[0])/sc, dy = (p[1]-dStart.p[1])/sc; cur.corners[a] = [cl(dStart.c[a][0]+dx,0,W), cl(dStart.c[a][1]+dy,0,H)]; cur.corners[b] = [cl(dStart.c[b][0]+dx,0,W), cl(dStart.c[b][1]+dy,0,H)]; } drawCrop(); };
 $('#cv').onpointerup = () => { drag = -1; };
+$('#cMode').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  cur.mode = b.dataset.m; $$('#cMode button').forEach(x => x.classList.toggle('on', x === b));
+  if (cur.mode === 'rect'){
+    const xs = cur.corners.map(c => c[0]), ys = cur.corners.map(c => c[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    cur.corners = [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]; drawCrop();
+  }
+};
 $('#cAuto').onclick = () => { const q = deteksiBatas(cur.src); cur.corners = q.map(p => [p[0]*cur.src.width, p[1]*cur.src.height]); drawCrop(); };
 $('#cReset').onclick = () => { cur.corners = [[0,0],[cur.src.width,0],[cur.src.width,cur.src.height],[0,cur.src.height]]; drawCrop(); };
+function putarSrc(langkah){
+  const s = cur.src, W = s.width, H = s.height, odd = langkah % 2;
+  const c = document.createElement('canvas'); c.width = odd ? H : W; c.height = odd ? W : H;
+  const x = c.getContext('2d'); x.translate(c.width/2, c.height/2); x.rotate(langkah*Math.PI/2); x.drawImage(s, -W/2, -H/2);
+  cur.src = c;
+  cur.corners = cur.corners.map(([px, py]) => {
+    if (langkah === 1) return [H - py, px];
+    if (langkah === 3) return [py, W - px];
+    return [W - px, H - py];
+  });
+  bukaCrop();
+}
+$('#tL').onclick = () => putarSrc(3);
+$('#tR').onclick = () => putarSrc(1);
+$('#tF').onclick = () => {
+  const s = cur.src, c = document.createElement('canvas'); c.width = s.width; c.height = s.height;
+  const x = c.getContext('2d'); x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(s, 0, 0);
+  cur.src = c; cur.corners = cur.corners.map(([px, py]) => [s.width - px, py]); bukaCrop();
+};
 $('#cBack').onclick = () => show(pages.length ? 'pages' : 'home');
 function warp(src, c){
   const d = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]), w = Math.max(16, Math.round(Math.max(d(c[0],c[1]), d(c[3],c[2])))), h = Math.max(16, Math.round(Math.max(d(c[0],c[3]), d(c[1],c[2]))));
   const [x0,y0]=c[0],[x1,y1]=c[1],[x2,y2]=c[2],[x3,y3]=c[3], dx1=x1-x2, dx2=x3-x2, dx3=x0-x1+x2-x3, dy1=y1-y2, dy2=y3-y2, dy3=y0-y1+y2-y3;
   let G=0, H=0; const det = dx1*dy2-dx2*dy1; if ((Math.abs(dx3)>1e-9||Math.abs(dy3)>1e-9) && Math.abs(det)>1e-9){ G=(dx3*dy2-dx2*dy3)/det; H=(dx1*dy3-dx3*dy1)/det; }
-  const A=x1-x0+G*x1, B=x3-x0+H*x3, D=y1-y0+G*y1, E=y3-y0+H*y3, sd = src.getContext('2d').getImageData(0,0,src.width,src.height).data, out = document.createElement('canvas');
+  const A=x1-x0+G*x1, B=x3-x0+H*x3, D=y1-y0+G*y1, E=y3-y0+H*y3, sd = src.getContext('2d', { willReadFrequently: true }).getImageData(0,0,src.width,src.height).data, out = document.createElement('canvas');
   out.width = w; out.height = h; const ox = out.getContext('2d'), od = ox.createImageData(w, h), o = od.data;
   for (let y = 0; y < h; y++){ const v = (y+.5)/h; for (let x = 0; x < w; x++){ const u = (x+.5)/w, den = G*u+H*v+1;
     let px = Math.max(0, Math.min(src.width-1.001, (A*u+B*v+x0)/den)), py = Math.max(0, Math.min(src.height-1.001, (D*u+E*v+y0)/den));
@@ -572,14 +754,16 @@ $('#cNext').onclick = async () => {
   let c = cur.corners;
   if ($('#cTrim').checked){ const cx = c.reduce((a,p)=>a+p[0],0)/4, cy = c.reduce((a,p)=>a+p[1],0)/4; c = c.map(p => [p[0]+(cx-p[0])*.015, p[1]+(cy-p[1])*.015]); }
   cur.warped = warp(cur.src, c);
-  const q = analisaKualitas(cur.warped.getContext('2d').getImageData(0,0,cur.warped.width,cur.warped.height).data, cur.warped.width, cur.warped.height);
+  const q = analisaKualitas(cur.warped.getContext('2d', { willReadFrequently: true }).getImageData(0,0,cur.warped.width,cur.warped.height).data, cur.warped.width, cur.warped.height);
   cur.q = q;
   $('#qWarn').hidden = !q.warn.length; $('#qWarn').textContent = 'Peringatan awal: ' + q.warn.join(' ');
   loading(false); bukaEdit();
 };
 
 /* ===== Filter ===== */
-function bukaEdit(){ show('edit'); $$('#chips button').forEach(b => b.classList.toggle('on', b.dataset.f === cur.f)); preview(); }
+function bukaEdit(){ show('edit'); $$('#chips button').forEach(b => b.classList.toggle('on', b.dataset.f === cur.f));
+  $('#sB').value = cur.b; $('#oB').textContent = cur.b; $('#sC').value = cur.c; $('#oC').textContent = cur.c;
+  $('#sH').value = cur.sh; $('#oH').textContent = cur.sh; $('#sK').value = cur.sk; $('#oK').textContent = cur.sk; preview(); }
 function preview(){ const c = process(cur.warped, cur, 960), pv = $('#pv'); pv.width = c.width; pv.height = c.height; pv.getContext('2d').drawImage(c, 0, 0); }
 $('#chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; cur.f = b.dataset.f; $$('#chips button').forEach(x => x.classList.toggle('on', x === b)); preview(); };
 $('#sB').oninput = e => { cur.b = +e.target.value; $('#oB').textContent = cur.b; preview(); };
@@ -589,39 +773,88 @@ $('#sK').oninput = e => { cur.sk = +e.target.value; $('#oK').textContent = cur.s
 $('#rotL').onclick = () => { cur.rot = (cur.rot+3)%4; preview(); };
 $('#rotR').onclick = () => { cur.rot = (cur.rot+1)%4; preview(); };
 $('#eBack').onclick = bukaCrop;
-$('#eOk').onclick = () => { cur.th = process(cur.warped, cur, 320).toDataURL('image/jpeg', .75); pages.push(cur); cur = null; renderPages(); show('pages'); };
+$('#eOk').onclick = () => {
+  cur.th = process(cur.warped, cur, 320).toDataURL('image/jpeg', .78);
+  if (editIdx >= 0) pages[editIdx] = cur; else pages.push(cur);
+  cur = null; editIdx = -1; renderPages(); show('pages');
+};
 
 /* ===== Ekspor & OCR Terstruktur ===== */
 function renderPages(){
   $('#pCount').textContent = '(' + pages.length + ')';
-  $('#grid').innerHTML = pages.map((p, i) => `<div class="pg"><img src="${p.th}" alt="Hal ${i+1}"><em>${i+1}</em><div><button class="d" data-del="${i}">Hapus</button></div></div>`).join('');
+  $('#grid').innerHTML = pages.map((p, i) => `<div class="pg"><img src="${p.th}" alt="Hal ${i+1}" data-ed="${i}"><em>${i+1}</em><div><button data-ed="${i}">Edit</button><button class="d" data-del="${i}">Hapus</button></div></div>`).join('');
 }
-$('#grid').onclick = e => { const b = e.target.closest('[data-del]'); if (b){ pages.splice(+b.dataset.del, 1); if (!pages.length) show('home'); else renderPages(); } };
+$('#grid').onclick = e => {
+  const ed = e.target.closest('[data-ed]');
+  if (ed){ editIdx = +ed.dataset.ed; cur = Object.assign({}, pages[editIdx]); bukaEdit(); return; }
+  const b = e.target.closest('[data-del]');
+  if (b){ pages.splice(+b.dataset.del, 1); if (!pages.length) show('home'); else renderPages(); }
+};
 $('#pBack').onclick = () => show('home');
 $('#oQ').oninput = e => $('#qv').textContent = e.target.value + '%';
 
 function parseOcrText(raw){
-  const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const lines = String(raw || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const splitCells = lines.map(l => l.split(/\s*\|\s*|\t+|\s{2,}/).map(c => c.trim()).filter(Boolean));
+  const multiCols = splitCells.filter(c => c.length >= 3);
+  const judulVal = ($('#judul').value || 'Hasil Scan').trim();
+  if (multiCols.length >= 2){
+    const maxCols = Math.min(7, Math.max(...multiCols.map(c => c.length)));
+    const headers = Array.from({ length: maxCols }, (_, i) => i === 0 ? 'No' : 'Kolom ' + (i+1));
+    const dateRe = /\b\d{1,2}[-\/\s](Jan|Feb|Mar|Apr|Mei|May|Jun|Jul|Agu|Aug|Sep|Okt|Oct|Nov|Des|Dec|\d{1,2})[-\/\s]\d{2,4}\b/i;
+    const rows = splitCells.map((cells, idx) => {
+      const vals = {};
+      headers.forEach((h, hi) => { vals[h] = cells[hi] || (hi === 0 ? String(idx + 1) : ''); });
+      return { id: 'r-' + (idx + 1), values: vals };
+    });
+    const dIdx = headers.findIndex((_, hi) => multiCols.some(c => dateRe.test(c[hi] || '')));
+    return {
+      docType: 'table',
+      docTypeLabel: 'Tabel / Catatan Terstruktur',
+      title: judulVal,
+      summary: 'Berhasil mengekstrak ' + rows.length + ' baris dan ' + headers.length + ' kolom terstruktur dari hasil scan.',
+      headers,
+      categoryColumn: headers[Math.min(1, headers.length - 1)],
+      dateColumn: dIdx >= 0 ? headers[dIdx] : undefined,
+      rows,
+      rawText: raw
+    };
+  }
   const rows = lines.map((l, i) => ({ id: 'r-' + (i+1), values: { No: String(i+1), Isi: l } }));
-  return { docType: 'table', docTypeLabel: 'Hasil OCR Terstruktur', title: ($('#judul').value || 'Hasil Scan').trim(), summary: 'Berhasil mengekstrak ' + lines.length + ' baris teks.', headers: ['No', 'Isi'], rows, rawText: raw };
+  return {
+    docType: 'table',
+    docTypeLabel: 'Hasil OCR Terstruktur',
+    title: judulVal,
+    summary: lines.length ? 'Berhasil mengekstrak ' + lines.length + ' baris teks.' : 'Tidak ada teks terbaca.',
+    headers: ['No', 'Isi'],
+    categoryColumn: 'Isi',
+    rows,
+    rawText: raw
+  };
+}
+async function jalankanOcrInternal(){
+  if (!pages.length) return null;
+  await lib('ocr');
+  const w = await Tesseract.createWorker(['ind', 'eng'], 1);
+  let txt = '';
+  try {
+    for (let i = 0; i < pages.length; i++){
+      loading(true, 'Ekstrak OCR halaman ' + (i+1) + '/' + pages.length + '...');
+      const c = process(pages[i].warped, Object.assign({}, pages[i], { f: 'sauvola' }), 1800);
+      const r = await w.recognize(c); txt += (i ? '\n\n' : '') + (r.data.text || '').trim();
+    }
+  } finally {
+    await w.terminate();
+  }
+  structuredOut = parseOcrText(txt);
+  $('#ocrPreview').hidden = false;
+  $('#ocrPreview').textContent = 'OCR selesai: ' + structuredOut.rows.length + ' baris berhasil diekstrak ke struktur tabel.';
+  return structuredOut;
 }
 $('#pOcr').onclick = async () => {
   if (!pages.length) return;
   loading(true, 'Menjalankan OCR...');
-  try {
-    await lib('ocr');
-    const w = await Tesseract.createWorker(['ind', 'eng'], 1);
-    let txt = '';
-    for (let i = 0; i < pages.length; i++){
-      loading(true, 'OCR halaman ' + (i+1) + '/' + pages.length + '...');
-      const c = process(pages[i].warped, Object.assign({}, pages[i], { f: 'sauvola' }), 1800);
-      const r = await w.recognize(c); txt += (i ? '\n\n' : '') + (r.data.text || '').trim();
-    }
-    await w.terminate();
-    structuredOut = parseOcrText(txt);
-    $('#ocrPreview').hidden = false;
-    $('#ocrPreview').textContent = 'OCR selesai: ' + structuredOut.rows.length + ' baris teks berhasil diekstrak.';
-  } catch (e){ toast('OCR gagal: ' + e.message); }
+  try { await jalankanOcrInternal(); } catch (e){ toast('OCR gagal: ' + e.message); }
   loading(false);
 };
 
@@ -638,8 +871,35 @@ async function buatXlsxDariStruktur(sd){
   return z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
+async function buatDocx(judul, sd, q){
+  await lib('zip'); const z = new JSZip();
+  let body = `<w:p><w:r><w:rPr><w:b/><w:sz w:val="32"/></w:rPr><w:t>${xml(judul)}</w:t></w:r></w:p>`;
+  if (sd && sd.summary) body += `<w:p><w:r><w:t>${xml(sd.summary)}</w:t></w:r></w:p>`;
+  if (sd && sd.rows && sd.rows.length){
+    const trs = [sd.headers, ...sd.rows.map(r => sd.headers.map(h => r.values[h] || ''))].map((row, ri) =>
+      '<w:tr>' + row.map(c => `<w:tc><w:p><w:r>${ri===0?'<w:rPr><w:b/></w:rPr>':''}<w:t xml:space="preserve">${xml(c)}</w:t></w:r></w:p></w:tc>`).join('') + '</w:tr>'
+    ).join('');
+    body += `<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4" w:color="CBD5E1"/><w:bottom w:val="single" w:sz="4" w:color="CBD5E1"/><w:insideH w:val="single" w:sz="4" w:color="E2E8F0"/><w:insideV w:val="single" w:sz="4" w:color="E2E8F0"/></w:tblBorders></w:tblPr>${trs}</w:tbl>`;
+  }
+  const rels = [];
+  for (let i = 0; i < pages.length; i++){
+    const c = process(pages[i].warped, pages[i], 1700), b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', q));
+    const nm = `image${i+1}.jpg`, rid = `rIdImg${i+1}`;
+    z.file('word/media/' + nm, b);
+    rels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${nm}"/>`);
+    const cx = 5700000, cy = Math.round(cx * c.height / c.width);
+    body += `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${i+1}" name="${nm}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${i+1}" name="${nm}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  }
+  z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  z.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
+  z.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>`);
+  return z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+
 async function bangunFile(){
   const fmt = $('#oFmt').value, q = +$('#oQ').value / 100, judul = ($('#judul').value || 'Scan ' + new Date().toLocaleDateString('id-ID')).trim();
+  if ((fmt === 'xlsx' || fmt === 'txt') && !structuredOut) await jalankanOcrInternal();
   if (fmt === 'pdf'){
     await lib('pdf'); const { jsPDF } = window.jspdf; let doc = null;
     for (let i = 0; i < pages.length; i++){
@@ -650,18 +910,18 @@ async function bangunFile(){
     }
     if (structuredOut && structuredOut.rows.length){
       doc.addPage('a4', 'p'); doc.setFontSize(13); doc.text(judul, 14, 18); doc.setFontSize(9);
-      let y = 28; structuredOut.rows.slice(0, 45).forEach(r => { doc.text(Object.values(r.values).join(' | ').slice(0, 95), 14, y); y += 5.5; });
+      let y = 27;
+      structuredOut.rows.forEach(r => {
+        const lines = doc.splitTextToSize(Object.values(r.values).filter(Boolean).join('  |  '), 180);
+        if (y + lines.length*4.5 > 282){ doc.addPage('a4', 'p'); y = 18; }
+        doc.text(lines, 14, y); y += lines.length * 4.5 + 1.5;
+      });
     }
     return { blob: doc.output('blob'), ext: 'pdf', label: 'PDF', judul };
   }
-  if (fmt === 'xlsx'){
-    if (!structuredOut) throw new Error('Jalankan OCR terlebih dahulu.');
-    return { blob: await buatXlsxDariStruktur(structuredOut), ext: 'xlsx', label: 'Excel', judul };
-  }
-  if (fmt === 'txt'){
-    const t = structuredOut ? structuredOut.rawText : 'Jalankan OCR untuk mengekstrak teks.';
-    return { blob: new Blob([t], { type: 'text/plain;charset=utf-8' }), ext: 'txt', label: 'Teks', judul };
-  }
+  if (fmt === 'docx') return { blob: await buatDocx(judul, structuredOut, q), ext: 'docx', label: 'Word', judul };
+  if (fmt === 'xlsx') return { blob: await buatXlsxDariStruktur(structuredOut), ext: 'xlsx', label: 'Excel', judul };
+  if (fmt === 'txt') return { blob: new Blob([structuredOut ? structuredOut.rawText : ''], { type: 'text/plain;charset=utf-8' }), ext: 'txt', label: 'Teks', judul };
   const mime = fmt === 'png' ? 'image/png' : 'image/jpeg', ext = fmt === 'png' ? 'png' : 'jpg';
   const c = process(pages[0].warped, pages[0], 2000);
   const blob = await new Promise(ok => c.toBlob(ok, mime, q));
@@ -672,7 +932,11 @@ function unduhBlob(b, nama){ const a = document.createElement('a'); a.href = URL
 $('#pDl').onclick = async () => { try { loading(true, 'Menyiapkan file...'); const r = await bangunFile(); unduhBlob(r.blob, r.judul + '.' + r.ext); loading(false); } catch (e){ loading(false); toast(e.message); } };
 $('#pSave').onclick = async () => {
   try {
-    loading(true, 'Menyimpan ke Drive...');
+    if (!structuredOut){
+      loading(true, 'Mengekstrak teks & struktur dokumen...');
+      try { await jalankanOcrInternal(); } catch (ocrErr) { /* Lanjut simpan walau OCR offline */ }
+    }
+    loading(true, 'Menyimpan ke Google Drive...');
     const r = await bangunFile(), data = await b64(r.blob);
     const avgSkor = Math.round(pages.reduce((s, p) => s + (p.q ? p.q.skor : 88), 0) / pages.length);
     google.script.run.withSuccessHandler(() => { loading(false); pages = []; toast('Tersimpan ke Google Drive!'); show('home'); muatDaftar(); })

@@ -8,7 +8,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbz8zUkUZhwZlCoLy3bc7zkg0m6sgfxNARxvTRLv4x5Ls0F5OGg4xZyu-k-L6kOTicYO/exec';
+const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbxPxyIKHY721MjChufzqGrY75RdwVaLKtD9qns7LzT1lIUHS6FAVbmCGtRSVfrXcW3q/exec';
 (function(){
   if (window.google && window.google.script && window.google.script.run) return;
   const url = String(URL_CODE_GS || '').trim();
@@ -28,7 +28,7 @@ const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbz8zUkUZhwZlCoLy3bc
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M18 14h19l9 9v27a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4z' fill='%23f8fafc'/%3E%3Cpath d='M37 14v9h9' fill='%23cbd5e1'/%3E%3Crect x='20' y='28' width='18' height='2.8' rx='1.4' fill='%2394a3b8'/%3E%3Crect x='20' y='35' width='14' height='2.8' rx='1.4' fill='%2394a3b8'/%3E%3Crect x='20' y='42' width='20' height='2.8' rx='1.4' fill='%2394a3b8'/%3E%3Crect x='11' y='30' width='42' height='3.5' rx='1.75' fill='%23f59e0b'/%3E%3Cpath d='M10 18v-5a3 3 0 0 1 3-3h5M46 10h5a3 3 0 0 1 3 3v5M54 46v5a3 3 0 0 1-3 3h-5M18 54h-5a3 3 0 0 1-3-3v-5' fill='none' stroke='%23f59e0b' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<title>Pindai — Scanner Dokumen & Analitik</title>
+<title>Scanner-Master</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -222,9 +222,9 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
         <button class="chip" data-f="gray">Abu-abu Kontras</button>
         <button class="chip" data-f="original">Asli</button>
       </div>
-      <label class="sl">Kecerahan <output id="oB">6</output><input type="range" id="sB" min="-40" max="40" value="6"></label>
-      <label class="sl">Kontras <output id="oC">22</output><input type="range" id="sC" min="-40" max="60" value="22"></label>
-      <label class="sl">Ketajaman Teks <output id="oH">62</output><input type="range" id="sH" min="0" max="100" value="62"></label>
+      <label class="sl">Kecerahan <output id="oB">0</output><input type="range" id="sB" min="-40" max="40" value="0"></label>
+      <label class="sl">Kontras <output id="oC">26</output><input type="range" id="sC" min="-40" max="60" value="26"></label>
+      <label class="sl">Ketajaman Teks <output id="oH">74</output><input type="range" id="sH" min="0" max="100" value="74"></label>
       <label class="sl">Luruskan Sudut <output id="oK">0</output><input type="range" id="sK" min="-15" max="15" step="0.2" value="0"></label>
       <div class="row"><button id="rotL">Putar Kiri</button><button id="rotR">Putar Kanan</button></div>
       <div class="row"><button id="eBack">Ubah Potongan</button><button class="p" id="eOk">Simpan Halaman</button></div>
@@ -256,7 +256,7 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
         <option value="png">PNG</option>
         <option value="txt">Teks (.txt)</option>
       </select>
-      <label class="sl">Kualitas <output id="qv">86%</output><input type="range" id="oQ" min="40" max="96" value="86"></label>
+      <label class="sl">Kualitas <output id="qv">90%</output><input type="range" id="oQ" min="40" max="96" value="90"></label>
       <div class="row"><button id="pDl">Unduh</button><button class="p" id="pSave">Simpan ke Drive</button></div>
     </div>
   </div>
@@ -491,7 +491,7 @@ function unsharp(d, w, h, amt){
   if (amt <= 0) return d;
   const n = w*h, lum = new Float32Array(n); for (let i = 0; i < n; i++) lum[i] = .299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
   const bl = boxBlurCh(lum, w, h, 1), out = new Uint8ClampedArray(d);
-  for (let i = 0; i < n; i++){ const det = lum[i]-bl[i]; if (Math.abs(det) < 1.5) continue; const b = Math.max(-48, Math.min(48, det*amt)), p = i*4; for (let c = 0; c < 3; c++) out[p+c] = Math.max(0, Math.min(255, Math.round(d[p+c]+b))); }
+  for (let i = 0; i < n; i++){ const det = lum[i]-bl[i]; if (Math.abs(det) < 1.0) continue; const b = Math.max(-68, Math.min(68, det*amt)), p = i*4; for (let c = 0; c < 3; c++) out[p+c] = Math.max(0, Math.min(255, Math.round(d[p+c]+b))); }
   return out;
 }
 function process(src, o, max){
@@ -506,8 +506,8 @@ function process(src, o, max){
     const bg = o.f === 'original' ? null : estimasiBg(p, rw, rh), ctr = 1 + o.c/100, bri = o.b*1.45, out = new Uint8ClampedArray(p.length);
     for (let i = 0; i < p.length; i += 4){
       let r = p[i], g = p[i+1], b = p[i+2];
-      if (bg){ r = Math.min(255, r/Math.max(48, bg[i])*252); g = Math.min(255, g/Math.max(48, bg[i+1])*252); b = Math.min(255, b/Math.max(48, bg[i+2])*252);
-        const ct = v => v >= 214 ? 255 : v >= 186 ? 186 + (v-186)/28*69 : Math.round(Math.pow(v/186, 1.24)*186); r = ct(r); g = ct(g); b = ct(b); }
+      if (bg){ r = Math.min(255, r/Math.max(48, bg[i])*248); g = Math.min(255, g/Math.max(48, bg[i+1])*248); b = Math.min(255, b/Math.max(48, bg[i+2])*248);
+        const ct = v => v >= 220 ? 255 : v >= 188 ? 188 + (v-188)/32*67 : Math.round(Math.pow(v/188, 1.48)*188); r = ct(r); g = ct(g); b = ct(b); }
       if (o.f === 'gray') r = g = b = .299*r+.587*g+.114*b;
       out[i] = Math.max(0, Math.min(255, Math.round((r-128)*ctr+128+bri)));
       out[i+1] = Math.max(0, Math.min(255, Math.round((g-128)*ctr+128+bri)));
@@ -515,7 +515,8 @@ function process(src, o, max){
     }
     p = out;
   }
-  const shAmt = (o.f === 'clear' || o.f === 'gray') ? Math.max(.42, (o.sh || 62)/100) : (o.sh || 0)/100;
+  const shVal = o.sh !== undefined ? o.sh : 74;
+  const shAmt = shVal <= 0 ? 0 : (o.f === 'clear' || o.f === 'gray') ? Math.max(.62, shVal/100*1.2) : shVal/100;
   if (shAmt > 0) p = unsharp(p, rw, rh, shAmt);
   im.data.set(p); x.putImageData(im, 0, 0); return cv;
 }
@@ -722,7 +723,7 @@ function stopCamLoop(){ if (camRaf) cancelAnimationFrame(camRaf); camRaf = 0; ca
 async function bukaKamera(){
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('#inGal').click();
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
     $('#cam').classList.add('on'); $('#vid').srcObject = stream; await $('#vid').play(); startCamLoop();
   }
   catch (e){ toast('Kamera tidak tersedia, pilih foto dari galeri.'); $('#inGal').click(); }
@@ -742,7 +743,7 @@ function muatFoto(f){
   loading(true, 'Membuka foto...');
   const u = URL.createObjectURL(f), im = new Image();
   im.onload = () => {
-    const k = Math.min(1, 2400/Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    const k = Math.min(1, 2600/Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
     c.width = Math.round(im.naturalWidth*k); c.height = Math.round(im.naturalHeight*k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     URL.revokeObjectURL(u); loading(false); buatCur(c);
   };
@@ -750,7 +751,7 @@ function muatFoto(f){
 }
 function buatCur(c, lockedQuad){
   const q = lockedQuad || deteksiBatas(c);
-  cur = { src: c, corners: q.map(p => [p[0]*c.width, p[1]*c.height]), mode: 'persp', f: 'clear', b: 6, c: 22, sh: 62, rot: 0, sk: 0 };
+  cur = { src: c, corners: q.map(p => [p[0]*c.width, p[1]*c.height]), mode: 'persp', f: 'clear', b: 0, c: 26, sh: 74, rot: 0, sk: 0 };
   editIdx = -1; bukaCrop();
 }
 
@@ -817,12 +818,28 @@ function warp(src, c){
   const d = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]), w = Math.max(16, Math.round(Math.max(d(c[0],c[1]), d(c[3],c[2])))), h = Math.max(16, Math.round(Math.max(d(c[0],c[3]), d(c[1],c[2]))));
   const [x0,y0]=c[0],[x1,y1]=c[1],[x2,y2]=c[2],[x3,y3]=c[3], dx1=x1-x2, dx2=x3-x2, dx3=x0-x1+x2-x3, dy1=y1-y2, dy2=y3-y2, dy3=y0-y1+y2-y3;
   let G=0, H=0; const det = dx1*dy2-dx2*dy1; if ((Math.abs(dx3)>1e-9||Math.abs(dy3)>1e-9) && Math.abs(det)>1e-9){ G=(dx3*dy2-dx2*dy3)/det; H=(dx1*dy3-dx3*dy1)/det; }
-  const A=x1-x0+G*x1, B=x3-x0+H*x3, D=y1-y0+G*y1, E=y3-y0+H*y3, sd = src.getContext('2d', { willReadFrequently: true }).getImageData(0,0,src.width,src.height).data, out = document.createElement('canvas');
+  const A=x1-x0+G*x1, B=x3-x0+H*x3, D=y1-y0+G*y1, E=y3-y0+H*y3, sw = src.width, sh = src.height;
+  const sd = src.getContext('2d', { willReadFrequently: true }).getImageData(0,0,sw,sh).data, out = document.createElement('canvas');
   out.width = w; out.height = h; const ox = out.getContext('2d'), od = ox.createImageData(w, h), o = od.data;
+  const cw = t => { const t2=t*t, t3=t2*t; return [-.5*t+t2-.5*t3, 1-2.5*t2+1.5*t3, .5*t+2*t2-1.5*t3, -.5*t2+.5*t3]; };
   for (let y = 0; y < h; y++){ const v = (y+.5)/h; for (let x = 0; x < w; x++){ const u = (x+.5)/w, den = G*u+H*v+1;
-    let px = Math.max(0, Math.min(src.width-1.001, (A*u+B*v+x0)/den)), py = Math.max(0, Math.min(src.height-1.001, (D*u+E*v+y0)/den));
-    const ix=px|0, iy=py|0, fx=px-ix, fy=py-iy, i=(iy*src.width+ix)*4, j=i+src.width*4, p=(y*w+x)*4;
-    for (let ch = 0; ch < 3; ch++) o[p+ch] = (sd[i+ch]*(1-fx)+sd[i+4+ch]*fx)*(1-fy)+(sd[j+ch]*(1-fx)+sd[j+4+ch]*fx)*fy; o[p+3] = 255; } }
+    let px = Math.max(0, Math.min(sw-1.001, (A*u+B*v+x0)/den)), py = Math.max(0, Math.min(sh-1.001, (D*u+E*v+y0)/den));
+    const ix=px|0, iy=py|0, fx=px-ix, fy=py-iy, p=(y*w+x)*4;
+    if (ix >= 1 && ix < sw-2 && iy >= 1 && iy < sh-2){
+      const wx = cw(fx), wy = cw(fy);
+      for (let ch = 0; ch < 3; ch++){
+        let val = 0;
+        for (let m = -1; m <= 2; m++){
+          const r0 = ((iy+m)*sw + (ix-1))*4 + ch;
+          val += (sd[r0]*wx[0] + sd[r0+4]*wx[1] + sd[r0+8]*wx[2] + sd[r0+12]*wx[3]) * wy[m+1];
+        }
+        o[p+ch] = Math.max(0, Math.min(255, Math.round(val)));
+      }
+    } else {
+      const i=(iy*sw+ix)*4, j=i+sw*4;
+      for (let ch = 0; ch < 3; ch++) o[p+ch] = (sd[i+ch]*(1-fx)+sd[i+4+ch]*fx)*(1-fy)+(sd[j+ch]*(1-fx)+sd[j+4+ch]*fx)*fy;
+    }
+    o[p+3] = 255; } }
   ox.putImageData(od, 0, 0); return out;
 }
 function rapiTepiWarped(cv){
@@ -860,21 +877,27 @@ function rapiTepiWarped(cv){
 }
 function deteksiKemiringan(cv){
   const w = cv.width, h = cv.height; if (w < 60 || h < 60) return 0;
-  const sc = Math.min(1, 220/Math.max(w, h)), dw = Math.max(40, Math.round(w*sc)), dh = Math.max(40, Math.round(h*sc));
+  const sc = Math.min(1, 280/Math.max(w, h)), dw = Math.max(48, Math.round(w*sc)), dh = Math.max(48, Math.round(h*sc));
   const t = document.createElement('canvas'); t.width = dw; t.height = dh; const tx = t.getContext('2d', { willReadFrequently: true });
   tx.drawImage(cv, 0, 0, dw, dh); const d = tx.getImageData(0, 0, dw, dh).data, lum = new Float32Array(dw*dh);
-  let ls = 0; for (let i = 0; i < dw*dh; i++){ const l = .299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2]; lum[i]=l; ls+=l; }
-  const cut = Math.max(70, ls/(dw*dh) - 26), pts = [], mx = (dw*.06)|0, my = (dh*.06)|0, cx = dw/2, cy = dh/2;
-  for (let y = my; y < dh-my; y++) for (let x = mx; x < dw-mx; x++) if (lum[y*dw+x] < cut) pts.push([x-cx, y-cy]);
-  if (pts.length < 25) return 0;
-  const bN = dh+40, off = (bN/2)|0, hist = new Int32Array(bN); let bAng = 0, bSc = -1;
-  for (let deg = -6.0; deg <= 6.001; deg += .25){
-    const rad = deg*Math.PI/180, cs = Math.cos(rad), sn = Math.sin(rad); hist.fill(0);
-    for (let i = 0; i < pts.length; i++){ const py = Math.round(pts[i][0]*sn + pts[i][1]*cs) + off; if (py >= 0 && py < bN) hist[py]++; }
-    let s = 0; for (let b = 0; b < bN; b++) s += hist[b]*hist[b];
-    if (s > bSc){ bSc = s; bAng = deg; }
+  for (let i = 0; i < dw*dh; i++) lum[i] = .299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+  const lbg = boxBlurCh(lum, dw, dh, 6), pts = [], mx = (dw*.05)|0, my = (dh*.05)|0, cx = dw/2, cy = dh/2;
+  for (let y = my; y < dh-my; y++) for (let x = mx; x < dw-mx; x++){
+    const i = y*dw+x, lc = lbg[i]-lum[i], gy = Math.abs(lum[i-dw]-lum[i+dw]);
+    if (lc > 10 || gy > 15) pts.push([x-cx, y-cy, gy > 14 ? 2 : 1]);
   }
-  return Math.abs(bAng) < .25 ? 0 : Math.round(bAng*10)/10;
+  if (pts.length < 25) return 0;
+  const bN = dh+60, off = (bN/2)|0, hist = new Int32Array(bN);
+  const scAng = deg => {
+    const rad = deg*Math.PI/180, cs = Math.cos(rad), sn = Math.sin(rad); hist.fill(0);
+    for (let i = 0; i < pts.length; i++){ const py = Math.round(pts[i][0]*sn + pts[i][1]*cs) + off; if (py >= 0 && py < bN) hist[py] += pts[i][2]; }
+    let s = 0; for (let b = 0; b < bN; b++) s += hist[b]*hist[b]; return s;
+  };
+  let cAng = 0, bSc = -1;
+  for (let deg = -10.0; deg <= 10.001; deg += .25){ const s = scAng(deg); if (s > bSc){ bSc = s; cAng = deg; } }
+  let bAng = cAng;
+  for (let deg = cAng-.5; deg <= cAng+.501; deg += .05){ const s = scAng(deg); if (s > bSc){ bSc = s; bAng = deg; } }
+  return Math.abs(bAng) < .2 ? 0 : Math.round(bAng*100)/100;
 }
 
 $('#cNext').onclick = async () => {
@@ -1041,7 +1064,7 @@ async function bangunFile(){
   if (fmt === 'pdf' || fmt === 'pdf_tabel'){
     await lib('pdf'); const { jsPDF } = window.jspdf; let doc = null;
     for (let i = 0; i < pages.length; i++){
-      const c = process(pages[i].warped, pages[i], 2000), ori = c.width > c.height ? 'l' : 'p';
+      const c = process(pages[i].warped, pages[i], 2500), ori = c.width > c.height ? 'l' : 'p';
       if (!doc) doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: ori, compress: true }); else doc.addPage('a4', ori);
       const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), r = Math.min(W/c.width, H/c.height);
       doc.addImage(c.toDataURL('image/jpeg', q), 'JPEG', (W-c.width*r)/2, (H-c.height*r)/2, c.width*r, c.height*r);
@@ -1061,7 +1084,7 @@ async function bangunFile(){
   if (fmt === 'xlsx') return { blob: await buatXlsxDariStruktur(structuredOut), ext: 'xlsx', label: 'Excel', judul };
   if (fmt === 'txt') return { blob: new Blob([structuredOut ? structuredOut.rawText : ''], { type: 'text/plain;charset=utf-8' }), ext: 'txt', label: 'Teks', judul };
   const mime = fmt === 'png' ? 'image/png' : 'image/jpeg', ext = fmt === 'png' ? 'png' : 'jpg';
-  const c = process(pages[0].warped, pages[0], 2000);
+  const c = process(pages[0].warped, pages[0], 2500);
   const blob = await new Promise(ok => c.toBlob(ok, mime, q));
   return { blob, ext, label: fmt.toUpperCase(), judul };
 }

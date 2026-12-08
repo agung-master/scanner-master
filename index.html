@@ -1,5 +1,5 @@
 <!-- ╔══════════════════════════════════════════════════════════════════╗
-     ║  PINDAI v2 — Scanner Dokumen, Pemulihan Kualitas & Analitik      ║
+     ║  PINDAI v3 — Scanner Dokumen, Pemulihan Kualitas & Analitik      ║
      ║  Tempel URL Web App Code.gs pada baris URL_CODE_GS di bawah      ║
      ║  jika index.html dibuka di luar Google Apps Script.              ║
      ╚══════════════════════════════════════════════════════════════════╝ -->
@@ -126,6 +126,8 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
 .ctop button{background:rgba(15,23,42,.82);color:#fff;border:1px solid rgba(255,255,255,.22);padding:8px 14px;min-height:38px;border-radius:999px;font-size:13px}
 .ctop button.on{background:rgba(245,158,11,.24);border-color:rgba(245,158,11,.75);color:#fde68a}
 .cam-hint{align-self:center;background:rgba(2,6,23,.84);border:1px solid rgba(245,158,11,.45);color:#fef3c7;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:600;text-align:center;max-width:calc(100% - 16px);backdrop-filter:blur(6px)}
+.cam-hint.warn{background:rgba(69,26,3,.88);border-color:rgba(251,191,36,.7);color:#fde68a}
+.cam-hint{transition:background .2s,border-color .2s,color .2s}
 .cam-hint.ok{background:rgba(6,78,59,.88);border-color:rgba(52,211,153,.7);color:#d1fae5}
 .cam-flash{align-self:center;display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:999px;background:rgba(15,23,42,.86);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px)}
 .cam-flash span{padding:0 6px 0 8px;font-size:11.5px;font-weight:700;color:#cbd5e1;white-space:nowrap}
@@ -297,6 +299,7 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
     <div class="ctop-row">
       <button id="bClose">Tutup</button>
       <div class="ctop-r">
+        <button id="bAuto">Auto</button>
         <button id="bGrid" class="on">Garis</button>
         <button id="bGal">Galeri</button>
       </div>
@@ -674,7 +677,7 @@ function otsuSeg(hist, s, e){
   return { thr, maxV: mv, mB: bMB, mF: bMF };
 }
 
-function deteksiQuadCanvas(c){
+function deteksiQuadWarna(c){
   const fb = [[.05,.05],[.95,.05],[.95,.95],[.05,.95]];
   const k = Math.min(1, 240/Math.max(c.width, c.height)), w = Math.max(24, Math.round(c.width*k)), h = Math.max(24, Math.round(c.height*k));
   const t = document.createElement('canvas'); t.width = w; t.height = h; const tx = t.getContext('2d', { willReadFrequently: true }); tx.drawImage(c, 0, 0, w, h);
@@ -813,80 +816,275 @@ function deteksiQuadCanvas(c){
   return { quad: rawQ, detected: true, cov: uniCov };
 }
 
+/* ===== Detektor Dokumen v3: Canny + Hough terarah + pemilihan kuadrilateral berbasis dukungan tepi ===== */
+const DETC = { cosT: null, sinT: null };
+function detInitTrig(){
+  if (DETC.cosT) return;
+  DETC.cosT = new Float32Array(180); DETC.sinT = new Float32Array(180);
+  for (let t = 0; t < 180; t++){ const a = t*Math.PI/180; DETC.cosT[t] = Math.cos(a); DETC.sinT[t] = Math.sin(a); }
+}
+function detBlur(a, w, h){
+  const t = new Float32Array(a.length);
+  for (let y = 0; y < h; y++){ const r = y*w; for (let x = 0; x < w; x++){ t[r+x] = (a[r+(x > 0 ? x-1 : 0)] + 2*a[r+x] + a[r+(x < w-1 ? x+1 : x)]) * .25; } }
+  for (let y = 0; y < h; y++){ const u = (y > 0 ? y-1 : 0)*w, m = y*w, dn = (y < h-1 ? y+1 : y)*w; for (let x = 0; x < w; x++) a[m+x] = (t[u+x] + 2*t[m+x] + t[dn+x]) * .25; }
+}
+/* Tepi berwarna: gradien Sobel tiap kanal R/G/B, ambil kanal terkuat; NMS tipis; ambang adaptif; histeresis */
+function detEdges(d, w, h){
+  const n = w*h, ch = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+  for (let i = 0; i < n; i++){ ch[0][i] = d[i*4]; ch[1][i] = d[i*4+1]; ch[2][i] = d[i*4+2]; }
+  for (let c = 0; c < 3; c++){ detBlur(ch[c], w, h); detBlur(ch[c], w, h); }
+  const mag = new Float32Array(n), gx = new Float32Array(n), gy = new Float32Array(n);
+  for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++){
+    const i = y*w+x; let best = 0, bx = 0, by = 0;
+    for (let c = 0; c < 3; c++){
+      const A = ch[c];
+      const a = A[i-w-1], b = A[i-w], cc = A[i-w+1], dd = A[i-1], f = A[i+1], g = A[i+w-1], hh = A[i+w], j = A[i+w+1];
+      const sx = (cc + 2*f + j) - (a + 2*dd + g), sy = (g + 2*hh + j) - (a + 2*b + cc), m = sx*sx + sy*sy;
+      if (m > best){ best = m; bx = sx; by = sy; }
+    }
+    mag[i] = Math.sqrt(best); gx[i] = bx; gy[i] = by;
+  }
+  const cand = new Uint8Array(n), hist = new Int32Array(1600); let tot = 0;
+  for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++){
+    const i = y*w+x, m = mag[i]; if (m < 14) continue;
+    const ax = Math.abs(gx[i]), ay = Math.abs(gy[i]); let a1, a2;
+    if (ay <= ax*.4142){ a1 = i-1; a2 = i+1; }
+    else if (ay >= ax*2.4142){ a1 = i-w; a2 = i+w; }
+    else if (gx[i]*gy[i] > 0){ a1 = i-w-1; a2 = i+w+1; }
+    else { a1 = i-w+1; a2 = i+w-1; }
+    if (m >= mag[a1] && m >= mag[a2]){ cand[i] = 1; hist[Math.min(1599, m|0)]++; tot++; }
+  }
+  let hi = 60, acc = 0; const target = tot * .14;
+  for (let v = 1599; v >= 0; v--){ acc += hist[v]; if (acc >= target){ hi = v; break; } }
+  hi = Math.max(48, Math.min(420, hi)); const lo = Math.max(18, hi*.38);
+  const E = new Uint8Array(n), st = new Int32Array(n); let sp = 0;
+  for (let i = 0; i < n; i++) if (cand[i] && mag[i] >= hi){ E[i] = 1; st[sp++] = i; }
+  const nb = [-w-1, -w, -w+1, -1, 1, w-1, w, w+1];
+  while (sp > 0){
+    const p = st[--sp];
+    for (let k = 0; k < 8; k++){ const q = p + nb[k]; if (q >= 0 && q < n && cand[q] && !E[q] && mag[q] >= lo){ E[q] = 1; st[sp++] = q; } }
+  }
+  return { mag, gx, gy, E, hi };
+}
+/* Hough terarah: tiap piksel tepi hanya memilih sudut di sekitar arah gradiennya */
+function detHough(ed, w, h, o){
+  detInitTrig();
+  const C = DETC.cosT, S = DETC.sinT, { mag, gx, gy, E, hi } = ed, NT = 180, RO = Math.ceil(Math.hypot(w, h)), NR = 2*RO + 1;
+  const acc = new Float32Array(NT*NR), n = w*h;
+  for (let i = 0; i < n; i++){
+    if (!E[i]) continue;
+    const x = i % w, y = (i - x) / w, wg = Math.min(2, mag[i] / hi);
+    let ang = Math.atan2(gy[i], gx[i]) * 180 / Math.PI; ang = ((ang % 180) + 180) % 180;
+    const c0 = Math.round(ang);
+    for (let dt = -4; dt <= 4; dt++){
+      const tt = (c0 + dt + 360) % 180, df = Math.abs(c0 + dt - ang), kw = 1 - df/4.5; if (kw <= 0) continue;
+      const r = Math.round(x*C[tt] + y*S[tt]) + RO;
+      acc[tt*NR + r] += wg * kw;
+    }
+  }
+  const minV = (o && o.minVotes) || Math.min(w, h) * .13, peaks = [];
+  for (let t = 0; t < NT; t++) for (let r = 6; r < NR-6; r++){
+    const v = acc[t*NR + r]; if (v < minV) continue;
+    let isMax = true;
+    for (let dt = -4; dt <= 4 && isMax; dt++){
+      const tt = (t + dt + 180) % 180;
+      for (let dr = -6; dr <= 6; dr++){ if (dt === 0 && dr === 0) continue; const u = acc[tt*NR + r + dr]; if (u > v || (u === v && (dt < 0 || (dt === 0 && dr < 0)))){ isMax = false; break; } }
+    }
+    if (isMax) peaks.push({ t, r: r - RO, v });
+  }
+  peaks.sort((a, b) => b.v - a.v);
+  const lines = [];
+  for (const p of peaks){
+    const nx = C[p.t], ny = S[p.t]; let dup = false;
+    for (const q of lines){
+      const dn = nx*q.nx + ny*q.ny; if (Math.abs(dn) < .9945) continue;
+      const r2 = dn < 0 ? -q.r : q.r; if (Math.abs(p.r - r2) < 7){ dup = true; break; }
+    }
+    if (!dup){ lines.push({ t: p.t, r: p.r, v: p.v, nx, ny }); if (lines.length >= ((o && o.maxLines) || 22)) break; }
+  }
+  return lines;
+}
+function detInter(l1, l2){
+  const det = l1.nx*l2.ny - l1.ny*l2.nx; if (Math.abs(det) < 1e-3) return null;
+  return [(l1.r*l2.ny - l1.ny*l2.r)/det, (l1.nx*l2.r - l1.r*l2.nx)/det];
+}
+function detQuadArea(P, w, h){
+  const mx = w*.04, my = h*.04, minSide = Math.min(w, h)*.16; let sg = 0, area = 0;
+  for (const p of P) if (p[0] < -mx || p[0] > w+mx || p[1] < -my || p[1] > h+my) return 0;
+  for (let i = 0; i < 4; i++){
+    const a = P[i], b = P[(i+1)%4], c = P[(i+2)%4], abx = b[0]-a[0], aby = b[1]-a[1], bcx = c[0]-b[0], bcy = c[1]-b[1], cr = abx*bcy - aby*bcx;
+    if (Math.abs(cr) < 1e-6) return 0;
+    const s = cr > 0 ? 1 : -1; if (!sg) sg = s; else if (s !== sg) return 0;
+    const l1 = Math.hypot(abx, aby), l2 = Math.hypot(bcx, bcy); if (l1 < minSide || l2 < minSide) return 0;
+    const cs = (-abx*bcx - aby*bcy) / (l1*l2); if (cs > .6428 || cs < -.6428) return 0;
+    area += a[0]*b[1] - b[0]*a[1];
+  }
+  return Math.abs(area) / 2;
+}
+function detSupport(P, ed, w, h){
+  const { mag, gx, gy, E } = ed, cen = [(P[0][0]+P[1][0]+P[2][0]+P[3][0])/4, (P[0][1]+P[1][1]+P[2][1]+P[3][1])/4], sup = [0, 0, 0, 0]; let pos = 0, neg = 0;
+  for (let s = 0; s < 4; s++){
+    const a = P[s], b = P[(s+1)%4], dx = b[0]-a[0], dy = b[1]-a[1], L = Math.hypot(dx, dy);
+    let nx = dy/L, ny = -dx/L; if (nx*((a[0]+b[0])/2 - cen[0]) + ny*((a[1]+b[1])/2 - cen[1]) < 0){ nx = -nx; ny = -ny; }
+    const m = Math.max(10, Math.min(52, (L/2.2)|0)); let hit = 0;
+    for (let k = 0; k < m; k++){
+      const t = .04 + .92*(k+.5)/m, px = a[0] + dx*t, py = a[1] + dy*t;
+      for (let o = -2; o <= 2; o++){
+        const xx = Math.round(px + nx*o), yy = Math.round(py + ny*o); if (xx < 1 || yy < 1 || xx >= w-1 || yy >= h-1) continue;
+        const i = yy*w + xx; if (!E[i]) continue;
+        const dot = (gx[i]*nx + gy[i]*ny) / mag[i];
+        if (dot > .8 || dot < -.8){ hit++; if (dot > 0) pos++; else neg++; break; }
+      }
+    }
+    sup[s] = hit / m;
+  }
+  return { sup, pol: Math.max(pos, neg) / Math.max(1, pos + neg) };
+}
+/* Haluskan tiap sisi dengan regresi garis (TLS) pada piksel tepi sebenarnya -> presisi sub-piksel */
+function detRefine(P, ed, w, h){
+  const { mag, gx, gy, E } = ed, lines = [];
+  for (let s = 0; s < 4; s++){
+    const a = P[s], b = P[(s+1)%4], dx = b[0]-a[0], dy = b[1]-a[1], L = Math.hypot(dx, dy), nx = dy/L, ny = -dx/L, m = Math.max(14, Math.min(120, (L/1.2)|0)); let pts = [];
+    for (let k = 0; k < m; k++){
+      const t = .05 + .9*(k+.5)/m, px = a[0] + dx*t, py = a[1] + dy*t; let bm = 0, bp = null;
+      for (let o = -3; o <= 3; o++){
+        const xx = Math.round(px + nx*o), yy = Math.round(py + ny*o); if (xx < 1 || yy < 1 || xx >= w-1 || yy >= h-1) continue;
+        const i = yy*w + xx; if (!E[i]) continue;
+        const dot = Math.abs(gx[i]*nx + gy[i]*ny) / mag[i]; if (dot >= .86 && mag[i] > bm){ bm = mag[i]; bp = [xx, yy]; }
+      }
+      if (bp) pts.push(bp);
+    }
+    if (pts.length < 8) return P;
+    let ln = null;
+    for (let it = 0; it < 3; it++){
+      let mx = 0, my = 0; pts.forEach(p => { mx += p[0]; my += p[1]; }); mx /= pts.length; my /= pts.length;
+      let sxx = 0, sxy = 0, syy = 0; pts.forEach(p => { const u = p[0]-mx, v = p[1]-my; sxx += u*u; sxy += u*v; syy += v*v; });
+      const ang = .5*Math.atan2(2*sxy, sxx - syy), lnx = -Math.sin(ang), lny = Math.cos(ang); ln = { nx: lnx, ny: lny, r: lnx*mx + lny*my };
+      const res = pts.map(p => Math.abs(lnx*p[0] + lny*p[1] - ln.r)), sr = res.slice().sort((p, q) => p - q), lim = Math.max(.9, (sr[(sr.length*.5)|0] || 0) * 2.2);
+      const keep = pts.filter((_, i) => res[i] <= lim); if (keep.length < 8 || keep.length === pts.length) break; pts = keep;
+    }
+    lines.push(ln);
+  }
+  const R = [], diag = Math.hypot(w, h);
+  for (let s = 0; s < 4; s++){
+    const p = detInter(lines[(s+3)%4], lines[s]); if (!p) return P;
+    if (Math.hypot(p[0]-P[s][0], p[1]-P[s][1]) > Math.max(5, diag*.035)) return P;
+    R.push(p);
+  }
+  return detQuadArea(R, w, h) > 0 ? R : P;
+}
+function detCore(d, w, h, o){
+  o = o || {};
+  const ed = detEdges(d, w, h), lines = detHough(ed, w, h, o), L = lines.length;
+  if (L < 4) return null;
+  const AD = [];
+  for (let i = 0; i < L; i++){ AD.push([]); for (let j = 0; j < L; j++){ const df = Math.abs(lines[i].t - lines[j].t); AD[i].push(Math.min(df, 180-df)); } }
+  const minArea = w*h*(o.minArea || .07), maxArea = w*h*.97; let best = null;
+  const tryQ = (a, b, c, d2) => {
+    if (AD[a][b] > 38 || AD[c][d2] > 38 || AD[a][c] < 34 || AD[a][d2] < 34 || AD[b][c] < 34 || AD[b][d2] < 34) return;
+    const p0 = detInter(lines[a], lines[c]), p1 = detInter(lines[a], lines[d2]), p2 = detInter(lines[b], lines[d2]), p3 = detInter(lines[b], lines[c]);
+    if (!p0 || !p1 || !p2 || !p3) return;
+    const P = [p0, p1, p2, p3], area = detQuadArea(P, w, h); if (area < minArea || area > maxArea) return;
+    const sr = detSupport(P, ed, w, h), s = sr.sup, mean = (s[0]+s[1]+s[2]+s[3])/4, mn = Math.min(s[0], s[1], s[2], s[3]);
+    if (mn < .28 || mean < .45) return;
+    const conf = .6*mean + .4*mn, score = conf * Math.sqrt(area/(w*h)) * Math.pow(sr.pol, 1.5);
+    if (!best || score > best.score) best = { P, score, conf, area: area/(w*h), sup: s, pol: sr.pol };
+  };
+  for (let i = 0; i < L; i++) for (let j = i+1; j < L; j++) for (let k = j+1; k < L; k++) for (let l = k+1; l < L; l++){
+    tryQ(i, j, k, l); tryQ(i, k, j, l); tryQ(i, l, j, k);
+  }
+  if (!best) return null;
+  const P = detRefine(best.P, ed, w, h), sr2 = detSupport(P, ed, w, h), s = sr2.sup, mean = (s[0]+s[1]+s[2]+s[3])/4, mn = Math.min(s[0], s[1], s[2], s[3]);
+  const conf = .6*mean + .4*mn, ok = conf >= .5 && mn >= .3 && best.score >= .16;
+  return { ok, quad: P, conf, score: best.score, area: best.area, sup: s, pol: sr2.pol };
+}
+
+/* ===== Pembungkus detektor (kanvas/video -> kuadrilateral ternormalisasi) ===== */
+const DETW = {};
+function deteksiDokumen(src, maxSide, o){
+  const sw = src.videoWidth || src.width, sh = src.videoHeight || src.height; if (!sw || !sh) return null;
+  const k = Math.min(1, maxSide / Math.max(sw, sh)), w = Math.max(48, Math.round(sw*k)), h = Math.max(48, Math.round(sh*k));
+  if (!DETW.cv){ DETW.cv = document.createElement('canvas'); DETW.cx = DETW.cv.getContext('2d', { willReadFrequently: true }); }
+  if (DETW.cv.width !== w || DETW.cv.height !== h){ DETW.cv.width = w; DETW.cv.height = h; }
+  DETW.cx.drawImage(src, 0, 0, w, h);
+  const r = detCore(DETW.cx.getImageData(0, 0, w, h).data, w, h, o); if (!r) return null;
+  const q = orderQuadPts(r.quad.map(([x, y]) => [Math.max(0, Math.min(1, x/w)), Math.max(0, Math.min(1, y/h))]));
+  return { ok: r.ok, quad: q, conf: r.conf, area: r.area };
+}
+const qDist = (a, b) => { let s = 0; for (let i = 0; i < 4; i++) s += Math.hypot(a[i][0]-b[i][0], a[i][1]-b[i][1]); return s/4; };
+
+let camTarget = null, camDisp = null, camAlpha = 0, camStable = 0, camMiss = 0, camCand = null, camCandN = 0, camArea = 0, camAuto = false, camHintTx = '', camBusy = false;
+function camUpdate(res){
+  if (res && res.ok){
+    camMiss = 0; camArea = res.area;
+    if (!camTarget){ camTarget = res.quad; camStable = 0; camCand = null; camCandN = 0; return; }
+    const dd = qDist(camTarget, res.quad);
+    if (dd < .04){
+      camTarget = camTarget.map((p, i) => [p[0]*.5 + res.quad[i][0]*.5, p[1]*.5 + res.quad[i][1]*.5]);
+      camStable = dd < .012 ? camStable + 1 : Math.max(0, camStable - 2); camCand = null; camCandN = 0;
+    } else {
+      if (camCand && qDist(camCand, res.quad) < .04) camCandN++; else { camCand = res.quad; camCandN = 1; }
+      if (camCandN >= 2){ camTarget = res.quad; camStable = 0; camCand = null; camCandN = 0; }
+    }
+  } else if (++camMiss > 5){ camTarget = null; camStable = 0; camCand = null; camCandN = 0; }
+}
+function camSetHint(){
+  let t, cls = '';
+  if (!camTarget) t = 'Arahkan kamera ke seluruh lembar dokumen';
+  else if (camArea < .2){ t = 'Dekatkan kamera ke dokumen'; cls = 'warn'; }
+  else if (camStable >= 6){ t = camAuto ? 'Tahan — mengambil otomatis' : 'Tahan — siap potret'; cls = 'ok'; }
+  else t = 'Mengunci tepi kertas…';
+  const el = $('#camHint'); if (!el || camHintTx === t) return; camHintTx = t; el.textContent = t; el.className = 'cam-hint ' + cls;
+}
 function startCamLoop(){
-  stopCamLoop();
-  let last = 0;
-  if (!camSamp) camSamp = document.createElement('canvas');
-  const sx = camSamp.getContext('2d', { willReadFrequently: true });
+  stopCamLoop(); let last = 0, prev = 0;
   const loop = now => {
     const v = $('#vid'), ov = $('#camOv');
-    if (v && ov && v.readyState >= 2 && v.videoWidth > 0 && sx){
-      const cw = ov.clientWidth, ch = ov.clientHeight;
+    if (v && ov && v.readyState >= 2 && v.videoWidth > 0){
+      const cw = ov.clientWidth, ch = ov.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
       if (cw > 0 && ch > 0){
-        if (ov.width !== cw || ov.height !== ch){ ov.width = cw; ov.height = ch; }
-        if (now - last >= 135){
-          last = now;
-          const sc0 = Math.min(1, 220 / Math.max(v.videoWidth, v.videoHeight));
-          const dw = Math.max(32, Math.round(v.videoWidth*sc0)), dh = Math.max(32, Math.round(v.videoHeight*sc0));
-          if (camSamp.width !== dw || camSamp.height !== dh){ camSamp.width = dw; camSamp.height = dh; }
-          sx.drawImage(v, 0, 0, dw, dh);
-          const res = deteksiQuadCanvas(camSamp);
-          camDet = res.detected;
-          if (flashMode === 'auto' && now - lastFlashChk >= 480){
-            lastFlashChk = now;
-            const px = sx.getImageData(0, 0, dw, dh).data; let sL = 0, cnt = 0;
-            for (let i = 0; i < px.length; i += 16){ sL += .299*px[i]+.587*px[i+1]+.114*px[i+2]; cnt++; }
-            const avgL = sL / Math.max(1, cnt);
-            if (!activeTorch && avgL < 88) applyTorch(true);
-            else if (activeTorch && avgL > 135) applyTorch(false);
-          }
-          if (res.detected){
-            camQuad = camQuad ? res.quad.map(([nx, ny], i) => [camQuad[i][0]*.62+nx*.38, camQuad[i][1]*.62+ny*.38]) : res.quad;
-          } else {
-            camQuad = null;
-          }
-          const hEl = $('#camHint');
-          if (hEl){
-            hEl.textContent = camDet ? 'Kertas terdeteksi — siap potret' : 'Arahkan kamera ke seluruh lembar dokumen';
-            hEl.classList.toggle('ok', camDet);
-          }
+        if (ov.width !== Math.round(cw*dpr) || ov.height !== Math.round(ch*dpr)){ ov.width = Math.round(cw*dpr); ov.height = Math.round(ch*dpr); }
+        if (now - last >= 110 && !camBusy){
+          last = now; camBusy = true;
+          try {
+            const res = deteksiDokumen(v, 360, { minArea: .08 }); camUpdate(res);
+            if (flashMode === 'auto' && now - lastFlashChk >= 480){
+              lastFlashChk = now; const px = DETW.cx.getImageData(0, 0, DETW.cv.width, DETW.cv.height).data; let sL = 0, cnt = 0;
+              for (let i = 0; i < px.length; i += 16){ sL += .299*px[i] + .587*px[i+1] + .114*px[i+2]; cnt++; }
+              const avgL = sL / Math.max(1, cnt);
+              if (!activeTorch && avgL < 88) applyTorch(true); else if (activeTorch && avgL > 135) applyTorch(false);
+            }
+          } catch (e) {}
+          camBusy = false; camSetHint();
+          if (camAuto && camTarget && camStable >= 10 && camArea >= .2){ ambilFoto(); return; }
         }
-        const ctx = ov.getContext('2d');
-        ctx.clearRect(0, 0, cw, ch);
-        const vr = v.videoWidth / v.videoHeight, cr = cw / ch;
-        let rw = cw, rh = ch, ox = 0, oy = 0;
+        const dt = Math.min(64, now - (prev || now)); prev = now; const k = 1 - Math.exp(-dt/70);
+        if (camTarget){
+          if (!camDisp) camDisp = camTarget.map(p => p.slice());
+          camDisp = camDisp.map((p, i) => [p[0] + (camTarget[i][0]-p[0])*k, p[1] + (camTarget[i][1]-p[1])*k]);
+          camAlpha += (1-camAlpha)*k;
+        } else { camAlpha += (0-camAlpha)*k; if (camAlpha < .02){ camAlpha = 0; camDisp = null; } }
+        const ctx = ov.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
+        const vr = v.videoWidth / v.videoHeight, cr = cw / ch; let rw = cw, rh = ch, ox = 0, oy = 0;
         if (vr > cr){ rh = cw / vr; oy = (ch - rh)/2; } else { rw = ch * vr; ox = (cw - rw)/2; }
         if (camGrid){
-          ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1;
-          [1/3, 2/3].forEach(f => {
-            ctx.beginPath(); ctx.moveTo(ox+rw*f, oy); ctx.lineTo(ox+rw*f, oy+rh); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(ox, oy+rh*f); ctx.lineTo(ox+rw, oy+rh*f); ctx.stroke();
-          });
+          ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1;
+          [1/3, 2/3].forEach(f => { ctx.beginPath(); ctx.moveTo(ox+rw*f, oy); ctx.lineTo(ox+rw*f, oy+rh); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ox, oy+rh*f); ctx.lineTo(ox+rw, oy+rh*f); ctx.stroke(); });
           ctx.restore();
         }
-        if (camDet && camQuad){
-          const pts = camQuad.map(([nx, ny]) => [ox + nx*rw, oy + ny*rh]);
-          ctx.save();
-          ctx.fillStyle = 'rgba(2,6,23,.42)';
-          ctx.beginPath(); ctx.rect(0, 0, cw, ch);
-          ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath();
-          ctx.fill('evenodd');
-          ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
-          ctx.fillStyle = 'rgba(16,185,129,.12)'; ctx.fill();
-          ctx.lineWidth = 2.5; ctx.strokeStyle = '#34d399'; ctx.stroke();
-          const bLen = Math.min(26, Math.max(14, Math.min(rw, rh)*.06));
-          ctx.lineWidth = 4; ctx.strokeStyle = '#6ee7b7';
-          pts.forEach((p, i) => {
-            const pv = pts[(i+3)%4], nx = pts[(i+1)%4];
-            const a1 = Math.atan2(pv[1]-p[1], pv[0]-p[0]), a2 = Math.atan2(nx[1]-p[1], nx[0]-p[0]);
-            ctx.beginPath(); ctx.moveTo(p[0]+Math.cos(a1)*bLen, p[1]+Math.sin(a1)*bLen);
-            ctx.lineTo(p[0], p[1]); ctx.lineTo(p[0]+Math.cos(a2)*bLen, p[1]+Math.sin(a2)*bLen); ctx.stroke();
-          });
+        if (camDisp && camAlpha > 0){
+          const pts = camDisp.map(([nx, ny]) => [ox + nx*rw, oy + ny*rh]), lock = camStable >= 6 && camArea >= .2, col = lock ? '#34d399' : '#fbbf24', soft = lock ? 'rgba(52,211,153,.14)' : 'rgba(251,191,36,.10)';
+          ctx.save(); ctx.globalAlpha = camAlpha;
+          ctx.fillStyle = 'rgba(2,6,23,.45)'; ctx.beginPath(); ctx.rect(0, 0, cw, ch); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath(); ctx.fill('evenodd');
+          ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fillStyle = soft; ctx.fill();
+          ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.shadowColor = col; ctx.shadowBlur = lock ? 14 : 6; ctx.lineWidth = lock ? 3 : 2.2; ctx.strokeStyle = col; ctx.stroke(); ctx.shadowBlur = 0;
+          pts.forEach(p => { ctx.beginPath(); ctx.arc(p[0], p[1], 6.5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.stroke(); });
           ctx.restore();
         } else {
-          const mx = ox + rw*.07, my = oy + rh*.07, mw = rw*.86, mh = rh*.86;
-          ctx.save(); ctx.strokeStyle = 'rgba(245,158,11,.65)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
-          ctx.strokeRect(mx, my, mw, mh); ctx.restore();
+          const mx = ox + rw*.07, my = oy + rh*.07, mw = rw*.86, mh = rh*.86, bl = Math.min(mw, mh)*.09;
+          ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          [[mx, my, 1, 1], [mx+mw, my, -1, 1], [mx+mw, my+mh, -1, -1], [mx, my+mh, 1, -1]].forEach(([x, y, sx, sy]) => { ctx.beginPath(); ctx.moveTo(x + sx*bl, y); ctx.lineTo(x, y); ctx.lineTo(x, y + sy*bl); ctx.stroke(); });
+          ctx.restore();
         }
       }
     }
@@ -894,7 +1092,7 @@ function startCamLoop(){
   };
   camRaf = requestAnimationFrame(loop);
 }
-function stopCamLoop(){ if (camRaf) cancelAnimationFrame(camRaf); camRaf = 0; camQuad = null; camDet = false; }
+function stopCamLoop(){ if (camRaf) cancelAnimationFrame(camRaf); camRaf = 0; camTarget = null; camDisp = null; camAlpha = 0; camStable = 0; camMiss = 0; camCand = null; camCandN = 0; camHintTx = ''; camBusy = false; }
 
 async function bukaKamera(){
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('#inGal').click();
@@ -916,14 +1114,34 @@ function tutupKamera(){
 }
 $('#bClose').onclick = tutupKamera;
 $('#bGal').onclick = () => { tutupKamera(); $('#inGal').click(); };
-$('#shut').onclick = () => {
+function ambilFoto(){
   const v = $('#vid'); if (!v.videoWidth) return;
-  const locked = camDet && camQuad ? camQuad.map(p => p.slice()) : null;
   const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
-  tutupKamera(); buatCur(c, locked);
-};
+  const locked = camTarget ? camTarget.map(p => p.slice()) : null;
+  tutupKamera();
+  let q = locked;
+  try { const r = deteksiDokumen(c, 900, { minArea: .08 }); if (r && r.ok && (!locked || qDist(locked, r.quad) < .05)) q = r.quad; } catch (e) {}
+  buatCur(c, q);
+}
+$('#shut').onclick = ambilFoto;
+$('#bAuto').onclick = () => { camAuto = !camAuto; $('#bAuto').classList.toggle('on', camAuto); camHintTx = ''; };
 
-function deteksiBatas(c){ return deteksiQuadCanvas(c).quad; }
+function deteksiBatas(c){
+  try { const r = deteksiDokumen(c, 900, { minArea: .06 }); if (r && r.ok) return r.quad; } catch (e) {}
+  return deteksiQuadWarna(c).quad;
+}
+function drawLoupe(x, H, p){
+  const cv = x.canvas, R = 56, Z = 3.2;
+  let lx = p[0], ly = p[1] - R - 52; if (ly < R + 6) ly = p[1] + R + 52;
+  lx = Math.max(R + 6, Math.min(cv.width - R - 6, lx)); ly = Math.max(R + 6, Math.min(cv.height - R - 6, ly));
+  x.save(); x.beginPath(); x.arc(lx, ly, R, 0, 7); x.clip(); x.fillStyle = '#000'; x.fillRect(lx - R, ly - R, 2*R, 2*R);
+  const sw = (2*R) / (sc*Z); x.drawImage(cur.src, p[0]/sc - sw/2, p[1]/sc - sw/2, sw, sw, lx - R, ly - R, 2*R, 2*R);
+  x.lineWidth = 1.5; x.strokeStyle = '#f59e0b'; x.beginPath();
+  H.slice(0, 4).forEach((q, i) => { const px = lx + (q[0]-p[0])*Z, py = ly + (q[1]-p[1])*Z; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath(); x.stroke();
+  x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1; x.beginPath(); x.moveTo(lx - 9, ly); x.lineTo(lx + 9, ly); x.moveTo(lx, ly - 9); x.lineTo(lx, ly + 9); x.stroke();
+  x.restore(); x.beginPath(); x.arc(lx, ly, R, 0, 7); x.lineWidth = 3; x.strokeStyle = '#fff'; x.stroke();
+}
+
 function muatFoto(f){
   loading(true, 'Membuka foto...');
   const u = URL.createObjectURL(f), im = new Image();
@@ -951,7 +1169,8 @@ function drawCrop(){
   x.save(); x.beginPath(); q.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.clip();
   x.drawImage(cur.src, 0, 0, cv.width, cv.height); x.restore();
   x.beginPath(); q.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.lineWidth = 2.5; x.strokeStyle = '#f59e0b'; x.stroke();
-  H.forEach((p, i) => { x.beginPath(); x.arc(p[0], p[1], i < 4 ? 10 : 7, 0, 7); x.fillStyle = i < 4 ? '#f59e0b' : '#fff'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#0f172a'; x.stroke(); });
+  H.forEach((p, i) => { x.beginPath(); x.arc(p[0], p[1], i < 4 ? 12 : 8, 0, 7); x.fillStyle = i < 4 ? '#f59e0b' : '#fff'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#0f172a'; x.stroke(); });
+  if (drag >= 0 && drag < 4) drawLoupe(x, H, H[drag]);
 }
 const ptr = e => { const cv = $('#cv'), r = cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width, (e.clientY-r.top)*cv.height/r.height]; };
 $('#cv').onpointerdown = e => { const p = ptr(e); let best = -1, bd = 1e9; handles().forEach((h, i) => { const d = Math.hypot(h[0]-p[0], h[1]-p[1]); if (d < bd){ bd = d; best = i; } }); if (bd < 55){ drag = best; dStart = { p, c: cur.corners.map(c => c.slice()) }; $('#cv').setPointerCapture(e.pointerId); } };

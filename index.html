@@ -8,7 +8,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbw0wiUZh8LYaN1VsSWzc7tNUbSwkGJAeVAcbgGt8wnNcSoCWdeM7Whg3VJfVX5wvs2t/exec';
+const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbzn4Vm7st4iTf76Xz3hMT6yIByLguFqkYclCaZ1EHSNAu0L6GURWvLG4hBKYnO1xSBU/exec';
 (function(){
   if (window.google && window.google.script && window.google.script.run) return;
   const url = String(URL_CODE_GS || '').trim();
@@ -127,6 +127,14 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
 .ctop button.on{background:rgba(245,158,11,.24);border-color:rgba(245,158,11,.75);color:#fde68a}
 .cam-hint{align-self:center;background:rgba(2,6,23,.84);border:1px solid rgba(245,158,11,.45);color:#fef3c7;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:600;text-align:center;max-width:calc(100% - 16px);backdrop-filter:blur(6px)}
 .cam-hint.ok{background:rgba(6,78,59,.88);border-color:rgba(52,211,153,.7);color:#d1fae5}
+.cam-flash{align-self:center;display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:999px;background:rgba(15,23,42,.86);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px)}
+.cam-flash span{padding:0 6px 0 8px;font-size:11.5px;font-weight:700;color:#cbd5e1;white-space:nowrap}
+.cam-flash button{background:transparent;border:0;color:#e2e8f0;padding:6px 11px;min-height:32px;font-size:12px;font-weight:600;border-radius:999px}
+.cam-flash button:hover:not(:disabled){background:rgba(255,255,255,.12)}
+.cam-flash button.on[data-fl="off"]{background:#fff;color:#0f172a}
+.cam-flash button.on[data-fl="auto"]{background:#34d399;color:#0f172a}
+.cam-flash button.on[data-fl="on"]{background:#fbbf24;color:#0f172a}
+.cam-fnote{align-self:center;font-size:11px;font-weight:600;color:#fde68a;text-align:center;text-shadow:0 1px 2px #000}
 .cbot{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:20px 18px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:center;gap:10px;align-items:center;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.84))}
 #shut{width:72px;height:72px;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.45);padding:0;min-height:auto}
 #shut:active{transform:scale(.95)}
@@ -293,7 +301,14 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
         <button id="bGal">Galeri</button>
       </div>
     </div>
+    <div class="cam-flash" id="camFlash" role="group" aria-label="Pengaturan lampu flash kamera">
+      <span>⚡ Flash</span>
+      <button type="button" class="on" data-fl="off" aria-pressed="true">Mati</button>
+      <button type="button" data-fl="auto" aria-pressed="false">Otomatis</button>
+      <button type="button" data-fl="on" aria-pressed="false">Nyala</button>
+    </div>
     <div id="camHint" class="cam-hint">Arahkan kamera ke seluruh lembar dokumen</div>
+    <div id="camFNote" class="cam-fnote" hidden></div>
   </div>
   <div class="cbot">
     <button id="shut" aria-label="Ambil foto"></button>
@@ -521,8 +536,53 @@ function process(src, o, max){
   im.data.set(p); x.putImageData(im, 0, 0); return cv;
 }
 
-/* ===== Kamera, Deteksi Kertas Real-time & Upload ===== */
+/* ===== Kamera, Deteksi Kertas Real-time, Flash & Upload ===== */
 let stream = null, camRaf = 0, camGrid = true, camQuad = null, camDet = false, camSamp = null;
+let flashMode = 'off', activeTorch = false, flashSup = null, lastFlashChk = 0;
+
+function updateFlashUI(note){
+  $$('#camFlash button').forEach(b => {
+    const on = b.dataset.fl === flashMode;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const fn = $('#camFNote');
+  if (fn){
+    if (note){ fn.textContent = note; fn.hidden = false; }
+    else if (flashSup === false && flashMode !== 'off'){ fn.textContent = 'Lampu flash tidak didukung kamera/browser ini'; fn.hidden = false; }
+    else if (flashMode === 'auto' && activeTorch){ fn.textContent = 'Cahaya redup terdeteksi — flash otomatis aktif'; fn.hidden = false; }
+    else { fn.hidden = true; fn.textContent = ''; }
+  }
+}
+
+async function applyTorch(on){
+  const tr = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+  if (!tr) return false;
+  try {
+    const caps = typeof tr.getCapabilities === 'function' ? tr.getCapabilities() : null;
+    if (caps && 'torch' in caps && !caps.torch){
+      flashSup = false; activeTorch = false; updateFlashUI(); return false;
+    }
+    await tr.applyConstraints({ advanced: [{ torch: Boolean(on) }] });
+    activeTorch = Boolean(on); flashSup = true; updateFlashUI(); return true;
+  } catch (e){
+    flashSup = false; activeTorch = false; updateFlashUI(); return false;
+  }
+}
+
+async function setFlashMode(mode){
+  flashMode = mode;
+  updateFlashUI();
+  if (mode === 'off'){ await applyTorch(false); }
+  else if (mode === 'on'){ await applyTorch(true); }
+  else { lastFlashChk = 0; }
+}
+
+$('#camFlash').onclick = e => {
+  const b = e.target.closest('button[data-fl]');
+  if (b) setFlashMode(b.dataset.fl);
+};
+
 function mulaiScan(){
   pages = []; structuredOut = null; $('#judul').value = ''; $('#ocrPreview').hidden = true;
   modal('<h2>Ambil Dokumen</h2><p class="sub" style="margin:6px 0 14px">Gunakan kamera langsung dengan deteksi tepi kertas otomatis atau unggah foto dari galeri.</p><div class="row"><button id="mCam" class="p">Kamera</button><button id="mGal">Galeri / File</button></div>', m => {
@@ -537,11 +597,14 @@ $('#bGrid').onclick = () => { camGrid = !camGrid; $('#bGrid').classList.toggle('
 
 function orderQuadPts(pts){
   if (pts.length !== 4) return pts;
-  const s = pts.slice().sort((a, b) => a[0] + a[1] - (b[0] + b[1]));
-  const tl = s[0], br = s[3], rem = [s[1], s[2]].sort((a, b) => a[1] - a[0] - (b[1] - b[0]));
-  return [tl, rem[0], br, rem[1]];
+  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
+  const cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  const s = pts.slice().sort((a, b) => Math.atan2(a[1]-cy, a[0]-cx) - Math.atan2(b[1]-cy, b[0]-cx));
+  let bi = 0, ms = 1e9;
+  s.forEach((p, i) => { if (p[0] + p[1] < ms){ ms = p[0] + p[1]; bi = i; } });
+  return s.slice(bi).concat(s.slice(0, bi));
 }
-function fitTrimLine(samples, isH){
+function fitRansacLine(samples, isH, tol){
   if (samples.length < 4) return null;
   const pts = samples.map(([x, y]) => isH ? [x, y] : [y, x]);
   const reg = arr => {
@@ -552,10 +615,31 @@ function fitTrimLine(samples, isH){
     const sl = Math.abs(den) > 1e-6 ? num/den : 0;
     return { sl, ic: mv - sl*mu };
   };
-  const p1 = reg(pts), res = pts.map(([u, v]) => Math.abs(v - (p1.sl*u + p1.ic)));
-  const sr = res.slice().sort((a, b) => a - b), med = sr[(sr.length*.5)|0] || 0, lim = Math.max(2.2, med*2.2);
-  const inl = pts.filter((_, i) => res[i] <= lim), fn = inl.length >= 4 ? reg(inl) : p1;
-  if (Math.abs(fn.sl) > .72) return null;
+  let mnU = 1e9, mxU = -1e9;
+  for (let i = 0; i < pts.length; i++){ if (pts[i][0] < mnU) mnU = pts[i][0]; if (pts[i][0] > mxU) mxU = pts[i][0]; }
+  const minSpan = Math.max(6, (mxU - mnU) * .25);
+  let bestIn = [], bestErr = 1e9;
+  const st = pts.length > 22 ? 2 : 1;
+  for (let i = 0; i < pts.length; i += st){
+    for (let j = i + 2; j < pts.length; j += st){
+      const du = pts[j][0] - pts[i][0]; if (Math.abs(du) < minSpan) continue;
+      const sl = (pts[j][1] - pts[i][1]) / du; if (Math.abs(sl) > .65) continue;
+      const ic = pts[i][1] - sl * pts[i][0], inl = []; let es = 0;
+      for (let k = 0; k < pts.length; k++){
+        const err = Math.abs(pts[k][1] - (sl * pts[k][0] + ic));
+        if (err <= tol){ inl.push(pts[k]); es += err; }
+      }
+      if (inl.length > bestIn.length || (inl.length === bestIn.length && es < bestErr)){ bestIn = inl; bestErr = es; }
+    }
+  }
+  let fn;
+  if (bestIn.length >= 4){ fn = reg(bestIn); }
+  else {
+    const p1 = reg(pts), res = pts.map(([u, v]) => Math.abs(v - (p1.sl*u + p1.ic)));
+    const sr = res.slice().sort((a, b) => a - b), med = sr[(sr.length*.5)|0] || 0, lim = Math.max(tol, med*2.0);
+    const inl = pts.filter((_, i) => res[i] <= lim); fn = inl.length >= 4 ? reg(inl) : p1;
+  }
+  if (Math.abs(fn.sl) > .65) return null;
   return { sl: fn.sl, ic: fn.ic };
 }
 function xLines(hL, vL){
@@ -563,53 +647,136 @@ function xLines(hL, vL){
   const y = (hL.sl*vL.ic + hL.ic)/den, x = vL.sl*y + vL.ic;
   return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
 }
+function isConvexQ(q){
+  if (q.length !== 4) return false;
+  let sg = 0;
+  for (let i = 0; i < 4; i++){
+    const a = q[i], b = q[(i+1)%4], c = q[(i+2)%4];
+    const abx = b[0]-a[0], aby = b[1]-a[1], bcx = c[0]-b[0], bcy = c[1]-b[1];
+    const cr = abx*bcy - aby*bcx; if (Math.abs(cr) < 1e-5) return false;
+    const s = cr > 0 ? 1 : -1; if (!sg) sg = s; else if (s !== sg) return false;
+    const l1 = Math.hypot(abx, aby), l2 = Math.hypot(bcx, bcy);
+    if (l1 < .16 || l2 < .16) return false;
+    if (Math.abs((-abx*bcx - aby*bcy) / (l1*l2)) > .72) return false;
+  }
+  return true;
+}
+function otsuSeg(hist, s, e){
+  let tot = 0, sum = 0;
+  for (let i = s; i <= e; i++){ tot += hist[i]; sum += i*hist[i]; }
+  if (tot < 10) return { thr: (s+e)>>1, maxV: 0, mB: s, mF: e };
+  let sb = 0, wb = 0, mv = 0, thr = (s+e)>>1, bMB = s, bMF = e;
+  for (let t = s; t < e; t++){
+    wb += hist[t]; if (!wb) continue; const wf = tot - wb; if (!wf) break;
+    sb += t*hist[t]; const mB = sb/wb, mF = (sum-sb)/wf, v = wb*wf*(mB-mF)*(mB-mF);
+    if (v > mv){ mv = v; thr = t; bMB = mB; bMF = mF; }
+  }
+  return { thr, maxV: mv, mB: bMB, mF: bMF };
+}
 
 function deteksiQuadCanvas(c){
   const fb = [[.05,.05],[.95,.05],[.95,.95],[.05,.95]];
   const k = Math.min(1, 240/Math.max(c.width, c.height)), w = Math.max(24, Math.round(c.width*k)), h = Math.max(24, Math.round(c.height*k));
   const t = document.createElement('canvas'); t.width = w; t.height = h; const tx = t.getContext('2d', { willReadFrequently: true }); tx.drawImage(c, 0, 0, w, h);
-  const d = tx.getImageData(0, 0, w, h).data, n = w*h, lum = new Float32Array(n), sat = new Float32Array(n);
+  const d = tx.getImageData(0, 0, w, h).data, n = w*h, lum = new Float32Array(n), sat = new Float32Array(n), ws = new Float32Array(n), wd = new Float32Array(n);
   for (let i = 0; i < n; i++){
-    const r = d[i*4], g = d[i*4+1], b = d[i*4+2], mx = Math.max(r,g,b), mn = Math.min(r,g,b);
-    lum[i] = .299*r + .587*g + .114*b; sat[i] = mx ? (mx-mn)/mx : 0;
+    const r = d[i*4], g = d[i*4+1], b = d[i*4+2], mx = Math.max(r,g,b), mn = Math.min(r,g,b), l = .299*r+.587*g+.114*b, ch = mx-mn;
+    lum[i] = l; sat[i] = mx ? ch/mx : 0; wd[i] = r - b;
+    ws[i] = Math.max(0, Math.min(255, l - .9*ch - (r > b+6 ? (r-b-6)*1.15 : 0)));
   }
-  const sm = boxBlurCh(lum, w, h, 1), grad = new Float32Array(n);
+  const smL = boxBlurCh(lum, w, h, 1), smW = boxBlurCh(ws, w, h, 1), grad = new Float32Array(n);
   for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++){
     const i = y*w+x;
-    const gx = -sm[i-w-1]+sm[i-w+1]-2*sm[i-1]+2*sm[i+1]-sm[i+w-1]+sm[i+w+1];
-    const gy = -sm[i-w-1]-2*sm[i-w]-sm[i-w+1]+sm[i+w-1]+2*sm[i+w]+sm[i+w+1];
-    grad[i] = Math.abs(gx) + Math.abs(gy);
+    const gxL = -smL[i-w-1]+smL[i-w+1]-2*smL[i-1]+2*smL[i+1]-smL[i+w-1]+smL[i+w+1];
+    const gyL = -smL[i-w-1]-2*smL[i-w]-smL[i-w+1]+smL[i+w-1]+2*smL[i+w]+smL[i+w+1];
+    const gxW = -smW[i-w-1]+smW[i-w+1]-2*smW[i-1]+2*smW[i+1]-smW[i+w-1]+smW[i+w+1];
+    const gyW = -smW[i-w-1]-2*smW[i-w]-smW[i-w+1]+smW[i+w-1]+2*smW[i+w]+smW[i+w+1];
+    grad[i] = .55*(Math.abs(gxL)+Math.abs(gyL)) + .65*(Math.abs(gxW)+Math.abs(gyW));
   }
-  const hist = new Int32Array(256); let hc = 0;
-  for (let i = 0; i < n; i++) if (sat[i] < .30){ hist[Math.min(255, Math.max(0, sm[i]|0))]++; hc++; }
-  if (hc < n*.25){ hist.fill(0); hc = n; for (let i = 0; i < n; i++) hist[Math.min(255, Math.max(0, sm[i]|0))]++; }
-  let sum = 0; for (let i = 0; i < 256; i++) sum += i*hist[i];
-  let sb = 0, wb = 0, bv = 0, thr = 138;
-  for (let i = 0; i < 256; i++){ wb += hist[i]; if (!wb) continue; const wf = hc-wb; if (!wf) break; sb += i*hist[i]; const v = wb*wf*Math.pow(sb/wb - (sum-sb)/wf, 2); if (v > bv){ bv = v; thr = i; } }
-  thr = Math.max(104, Math.min(206, thr));
+  const hW = new Int32Array(256);
+  for (let i = 0; i < n; i++) hW[Math.min(255, Math.max(0, smW[i]|0))]++;
+  const sp1 = otsuSeg(hW, 0, 255); let thr = sp1.thr;
+  if (sp1.thr < 192){
+    const sp2 = otsuSeg(hW, sp1.thr, 255);
+    if (sp2.mF - sp2.mB >= 22 && sp2.thr > sp1.thr + 10){
+      let mS = 0, mW = 0, mC = 0, hS = 0, hWm = 0, hC = 0;
+      for (let i = 0; i < n; i++){
+        const wv = smW[i];
+        if (wv >= sp1.thr && wv < sp2.thr){ mS += sat[i]; mW += wd[i]; mC++; }
+        else if (wv >= sp2.thr){ hS += sat[i]; hWm += wd[i]; hC++; }
+      }
+      const midSat = mC ? mS/mC : 0, hiSat = hC ? hS/hC : 0, midW = mC ? mW/mC : 0, hiW = hC ? hWm/hC : 0;
+      if (mC > n*.04 && ((midSat > .095 && midSat > hiSat + .03) || (midW > 10 && midW > hiW + 14))){
+        thr = Math.min(186, sp2.thr);
+      }
+    }
+  }
+  thr = Math.max(96, Math.min(186, thr));
   const rawM = new Uint8Array(n), eroM = new Uint8Array(n);
-  for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++){ const i = y*w+x; if (sm[i] > thr && sat[i] < .28) rawM[i] = 1; }
+  for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++){ const i = y*w+x; if (smW[i] > thr && sat[i] < .24 && wd[i] < 24) rawM[i] = 1; }
   for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++){ const i = y*w+x; if (rawM[i]&&rawM[i-1]&&rawM[i+1]&&rawM[i-w]&&rawM[i+w]) eroM[i] = 1; }
   const lbl = new Int32Array(n), q = new Int32Array(n);
-  let curL = 0, bestL = 0, bestA = 0;
+  let curL = 0, bestL = 0, bestA = 0, bestCS = 0;
+  const cxMn = w*.22, cxMx = w*.78, cyMn = h*.18, cyMx = h*.82;
   for (let i = 0; i < n; i++){
     if (eroM[i] !== 1 || lbl[i] !== 0) continue;
-    curL++; let hd = 0, tl = 0; q[tl++] = i; lbl[i] = curL;
+    curL++; let hd = 0, tl = 0, mnX = w, mxX = 0, mnY = h, mxY = 0, inC = 0; q[tl++] = i; lbl[i] = curL;
     while (hd < tl){
       const p = q[hd++], cx = p%w, cy = (p-cx)/w;
+      if (cx < mnX) mnX = cx; if (cx > mxX) mxX = cx; if (cy < mnY) mnY = cy; if (cy > mxY) mxY = cy;
+      if (cx >= cxMn && cx <= cxMx && cy >= cyMn && cy <= cyMx) inC++;
       if (cx+1<w && eroM[p+1]===1 && !lbl[p+1]){ lbl[p+1]=curL; q[tl++]=p+1; }
       if (cx-1>=0 && eroM[p-1]===1 && !lbl[p-1]){ lbl[p-1]=curL; q[tl++]=p-1; }
       if (cy+1<h && eroM[p+w]===1 && !lbl[p+w]){ lbl[p+w]=curL; q[tl++]=p+w; }
       if (cy-1>=0 && eroM[p-w]===1 && !lbl[p-w]){ lbl[p-w]=curL; q[tl++]=p-w; }
     }
-    if (tl > bestA){ bestA = tl; bestL = curL; }
+    const af = tl / n; if (af < .08 || af > .94) continue;
+    const rect = Math.min(1, tl / Math.max(1, (mxX-mnX+1)*(mxY-mnY+1)));
+    const cs = tl * (.45 + .55 * (inC / tl)) * Math.pow(rect, .75);
+    if (cs > bestCS){ bestCS = cs; bestA = tl; bestL = curL; }
   }
   const cov = bestA / n;
-  if (!bestL || cov < .12 || cov > .96) return { quad: fb, detected: false, cov: 0 };
+  if (!bestL || cov < .08 || cov > .94) return { quad: fb, detected: false, cov: 0 };
+  let initMinX = w, initMaxX = 0, seenB = 0;
+  const wSamp = [], wStep = Math.max(1, (bestA / 220)|0);
+  for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++){
+    const idx = y*w+x; if (lbl[idx] !== bestL) continue;
+    if (x < initMinX) initMinX = x; if (x > initMaxX) initMaxX = x;
+    if (seenB % wStep === 0) wSamp.push(wd[idx]); seenB++;
+  }
+  wSamp.sort((a, b) => a - b);
+  const pWarm = wSamp.length ? wSamp[(wSamp.length * .5)|0] : 0;
+  const wCap = Math.min(20, Math.max(6, pWarm + 15));
+  const initBW = Math.max(1, initMaxX - initMinX);
+  const envMinX = Math.max(1, Math.floor(initMinX - initBW * .08)), envMaxX = Math.min(w-2, Math.ceil(initMaxX + initBW * .08));
+  const shFl = Math.max(94, thr - 24);
+  const refM = new Uint8Array(n);
+  for (let y = 1; y < h-1; y++) for (let x = envMinX; x <= envMaxX; x++){
+    const idx = y*w+x;
+    if (lbl[idx] === bestL || (smW[idx] > shFl && sat[idx] < .24 && wd[idx] <= wCap)) refM[idx] = 1;
+  }
+  const maxGapY = Math.max(4, Math.min(18, Math.round(h * .065)));
+  for (let x = envMinX; x <= envMaxX; x++){
+    let lastY = -1;
+    for (let y = 1; y < h-1; y++) if (refM[y*w+x] === 1){
+      if (lastY >= 0 && y - lastY > 1 && y - lastY <= maxGapY) for (let yy = lastY+1; yy < y; yy++) refM[yy*w+x] = 1;
+      lastY = y;
+    }
+  }
+  const uniM = new Uint8Array(n); let uHd = 0, uTl = 0;
+  for (let i = 0; i < n; i++) if (lbl[i] === bestL){ uniM[i] = 1; q[uTl++] = i; }
+  while (uHd < uTl){
+    const p = q[uHd++], cx = p%w, cy = (p-cx)/w;
+    if (cx+1<w && refM[p+1]===1 && !uniM[p+1]){ uniM[p+1]=1; q[uTl++]=p+1; }
+    if (cx-1>=0 && refM[p-1]===1 && !uniM[p-1]){ uniM[p-1]=1; q[uTl++]=p-1; }
+    if (cy+1<h && refM[p+w]===1 && !uniM[p+w]){ uniM[p+w]=1; q[uTl++]=p+w; }
+    if (cy-1>=0 && refM[p-w]===1 && !uniM[p-w]){ uniM[p-w]=1; q[uTl++]=p-w; }
+  }
+  const uniCov = uTl / n;
   let minX = w, maxX = 0, minY = h, maxY = 0;
   let tlp = [w,h], trp = [0,h], brp = [0,0], blp = [w,0], s1 = 1e9, s2 = -1e9, s3 = -1e9, s4 = -1e9;
   for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++){
-    if (lbl[y*w+x] !== bestL) continue;
+    if (uniM[y*w+x] !== 1) continue;
     if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
     if (x+y < s1){ s1 = x+y; tlp = [x,y]; } if (x-y > s2){ s2 = x-y; trp = [x,y]; }
     if (x+y > s3){ s3 = x+y; brp = [x,y]; } if (y-x > s4){ s4 = y-x; blp = [x,y]; }
@@ -617,32 +784,33 @@ function deteksiQuadCanvas(c){
   const bw = maxX - minX, bh = maxY - minY;
   if (bw < w*.18 || bh < h*.18) return { quad: fb, detected: false, cov: 0 };
   const lS = [], rS = [], tS = [], bS = [];
-  const y0 = Math.round(minY + bh*.12), y1 = Math.round(maxY - bh*.12), ySt = Math.max(1, ((y1-y0)/28)|0);
+  const y0 = Math.round(minY + bh*.12), y1 = Math.round(maxY - bh*.12), ySt = Math.max(1, ((y1-y0)/30)|0);
   for (let y = y0; y <= y1; y += ySt){
     let lx = -1, rx = -1;
-    for (let x = minX; x <= maxX; x++) if (lbl[y*w+x] === bestL){ if (lx < 0) lx = x; rx = x; }
-    if (lx >= 0){ let bg = -1, sp = lx; for (let dx = -4; dx <= 3; dx++){ const xx = Math.max(1, Math.min(w-2, lx+dx)); if (grad[y*w+xx] > bg){ bg = grad[y*w+xx]; sp = xx; } } lS.push([sp, y]); }
-    if (rx >= 0){ let bg = -1, sp = rx; for (let dx = -3; dx <= 4; dx++){ const xx = Math.max(1, Math.min(w-2, rx+dx)); if (grad[y*w+xx] > bg){ bg = grad[y*w+xx]; sp = xx; } } rS.push([sp, y]); }
+    for (let x = minX; x <= maxX; x++) if (uniM[y*w+x] === 1){ if (lx < 0) lx = x; rx = x; }
+    if (lx >= 0){ let bs = -1e9, sp = lx; for (let dx = -4; dx <= 3; dx++){ const xx = Math.max(2, Math.min(w-3, lx+dx)), sc = grad[y*w+xx] + Math.max(0, smW[y*w+xx+2]-smW[y*w+xx-2])*1.6; if (sc > bs){ bs = sc; sp = xx; } } lS.push([sp, y]); }
+    if (rx >= 0){ let bs = -1e9, sp = rx; for (let dx = -3; dx <= 4; dx++){ const xx = Math.max(2, Math.min(w-3, rx+dx)), sc = grad[y*w+xx] + Math.max(0, smW[y*w+xx-2]-smW[y*w+xx+2])*1.6; if (sc > bs){ bs = sc; sp = xx; } } rS.push([sp, y]); }
   }
-  const x0 = Math.round(minX + bw*.12), x1 = Math.round(maxX - bw*.12), xSt = Math.max(1, ((x1-x0)/28)|0);
+  const x0 = Math.round(minX + bw*.12), x1 = Math.round(maxX - bw*.12), xSt = Math.max(1, ((x1-x0)/30)|0);
   for (let x = x0; x <= x1; x += xSt){
     let ty = -1, by = -1;
-    for (let y = minY; y <= maxY; y++) if (lbl[y*w+x] === bestL){ if (ty < 0) ty = y; by = y; }
-    if (ty >= 0){ let bg = -1, sp = ty; for (let dy = -4; dy <= 3; dy++){ const yy = Math.max(1, Math.min(h-2, ty+dy)); if (grad[yy*w+x] > bg){ bg = grad[yy*w+x]; sp = yy; } } tS.push([x, sp]); }
-    if (by >= 0){ let bg = -1, sp = by; for (let dy = -3; dy <= 4; dy++){ const yy = Math.max(1, Math.min(h-2, by+dy)); if (grad[yy*w+x] > bg){ bg = grad[yy*w+x]; sp = yy; } } bS.push([x, sp]); }
+    for (let y = minY; y <= maxY; y++) if (uniM[y*w+x] === 1){ if (ty < 0) ty = y; by = y; }
+    if (ty >= 0){ let bs = -1e9, sp = ty; for (let dy = -4; dy <= 3; dy++){ const yy = Math.max(2, Math.min(h-3, ty+dy)), sc = grad[yy*w+x] + Math.max(0, smW[(yy+2)*w+x]-smW[(yy-2)*w+x])*1.6; if (sc > bs){ bs = sc; sp = yy; } } tS.push([x, sp]); }
+    if (by >= 0){ let bs = -1e9, sp = by; for (let dy = -3; dy <= 4; dy++){ const yy = Math.max(2, Math.min(h-3, by+dy)), sc = grad[yy*w+x] + Math.max(0, smW[(yy-2)*w+x]-smW[(yy+2)*w+x])*1.6; if (sc > bs){ bs = sc; sp = yy; } } bS.push([x, sp]); }
   }
-  const tL = fitTrimLine(tS, true), bL = fitTrimLine(bS, true), lL = fitTrimLine(lS, false), rL = fitTrimLine(rS, false);
+  const tol = Math.max(2.0, Math.min(w, h)*.015);
+  const tL = fitRansacLine(tS, true, tol), bL = fitRansacLine(bS, true, tol), lL = fitRansacLine(lS, false, tol), rL = fitRansacLine(rS, false, tol);
   let rawQ = null;
   if (tL && bL && lL && rL){
     const pTL = xLines(tL, lL), pTR = xLines(tL, rL), pBR = xLines(bL, rL), pBL = xLines(bL, lL);
     if (pTL && pTR && pBR && pBL){
       const cd = orderQuadPts([pTL,pTR,pBR,pBL].map(([x, y]) => [Math.max(0, Math.min(1, x/w)), Math.max(0, Math.min(1, y/h))]));
-      const cw1 = Math.hypot(cd[1][0]-cd[0][0], cd[1][1]-cd[0][1]), ch1 = Math.hypot(cd[3][0]-cd[0][0], cd[3][1]-cd[0][1]);
-      if (cw1 >= .18 && ch1 >= .18) rawQ = cd;
+      if (isConvexQ(cd)) rawQ = cd;
     }
   }
   if (!rawQ) rawQ = orderQuadPts([[Math.max(0,(tlp[0]-1)/w),Math.max(0,(tlp[1]-1)/h)],[Math.min(1,(trp[0]+1)/w),Math.max(0,(trp[1]-1)/h)],[Math.min(1,(brp[0]+1)/w),Math.min(1,(brp[1]+1)/h)],[Math.max(0,(blp[0]-1)/w),Math.min(1,(blp[1]+1)/h)]]);
-  return { quad: rawQ, detected: true, cov };
+  if (!isConvexQ(rawQ)) rawQ = [[Math.max(0,(minX-1)/w),Math.max(0,(minY-1)/h)],[Math.min(1,(maxX+1)/w),Math.max(0,(minY-1)/h)],[Math.min(1,(maxX+1)/w),Math.min(1,(maxY+1)/h)],[Math.max(0,(minX-1)/w),Math.min(1,(maxY+1)/h)]];
+  return { quad: rawQ, detected: true, cov: uniCov };
 }
 
 function startCamLoop(){
@@ -658,12 +826,20 @@ function startCamLoop(){
         if (ov.width !== cw || ov.height !== ch){ ov.width = cw; ov.height = ch; }
         if (now - last >= 135){
           last = now;
-          const sc0 = Math.min(1, 180 / Math.max(v.videoWidth, v.videoHeight));
+          const sc0 = Math.min(1, 220 / Math.max(v.videoWidth, v.videoHeight));
           const dw = Math.max(32, Math.round(v.videoWidth*sc0)), dh = Math.max(32, Math.round(v.videoHeight*sc0));
           if (camSamp.width !== dw || camSamp.height !== dh){ camSamp.width = dw; camSamp.height = dh; }
           sx.drawImage(v, 0, 0, dw, dh);
           const res = deteksiQuadCanvas(camSamp);
           camDet = res.detected;
+          if (flashMode === 'auto' && now - lastFlashChk >= 480){
+            lastFlashChk = now;
+            const px = sx.getImageData(0, 0, dw, dh).data; let sL = 0, cnt = 0;
+            for (let i = 0; i < px.length; i += 16){ sL += .299*px[i]+.587*px[i+1]+.114*px[i+2]; cnt++; }
+            const avgL = sL / Math.max(1, cnt);
+            if (!activeTorch && avgL < 88) applyTorch(true);
+            else if (activeTorch && avgL > 135) applyTorch(false);
+          }
           if (res.detected){
             camQuad = camQuad ? res.quad.map(([nx, ny], i) => [camQuad[i][0]*.62+nx*.38, camQuad[i][1]*.62+ny*.38]) : res.quad;
           } else {
@@ -722,13 +898,22 @@ function stopCamLoop(){ if (camRaf) cancelAnimationFrame(camRaf); camRaf = 0; ca
 
 async function bukaKamera(){
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('#inGal').click();
+  flashMode = 'off'; activeTorch = false; flashSup = null; lastFlashChk = 0; updateFlashUI();
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
-    $('#cam').classList.add('on'); $('#vid').srcObject = stream; await $('#vid').play(); startCamLoop();
+    const tr = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+    if (tr && typeof tr.getCapabilities === 'function'){ const caps = tr.getCapabilities(); flashSup = Boolean(caps && caps.torch); }
+    $('#cam').classList.add('on'); $('#vid').srcObject = stream; await $('#vid').play(); updateFlashUI(); startCamLoop();
   }
   catch (e){ toast('Kamera tidak tersedia, pilih foto dari galeri.'); $('#inGal').click(); }
 }
-function tutupKamera(){ stopCamLoop(); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('#cam').classList.remove('on'); }
+function tutupKamera(){
+  stopCamLoop();
+  const tr = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+  if (tr && activeTorch){ try { tr.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); } catch (e) {} }
+  activeTorch = false;
+  if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('#cam').classList.remove('on');
+}
 $('#bClose').onclick = tutupKamera;
 $('#bGal').onclick = () => { tutupKamera(); $('#inGal').click(); };
 $('#shut').onclick = () => {

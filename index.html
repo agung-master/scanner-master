@@ -180,6 +180,16 @@ header .tabs,#btnScanTop{display:none!important}
 #fab{position:fixed;right:18px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:31;width:58px;height:58px;border-radius:50%;padding:0;background:var(--pri);color:var(--ptx);border:0;box-shadow:0 8px 22px rgba(15,157,138,.45)}
 #fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 @media(min-width:900px){.tiles{max-width:560px}}
+.cmodes{display:flex;gap:24px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 50%;width:100%;scrollbar-width:none}
+.cmodes::-webkit-scrollbar{display:none}
+.cmodes button{flex:none;background:none;border:0;color:#cbd5e1;font-size:14px;padding:8px 2px;min-height:36px;border-radius:0;border-bottom:2px solid transparent;scroll-snap-align:center}
+.cmodes button:hover:not(:disabled){background:none}
+.cmodes button.on{color:#2dd4bf;border-bottom-color:#2dd4bf}
+.crow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:100%;max-width:420px}
+.cside{flex-direction:column;background:none;border:0;color:#e2e8f0;font-size:11px;gap:4px;min-height:0;padding:4px;justify-self:center}
+.cside:hover:not(:disabled){background:none}
+.cside svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#shut{width:78px;height:78px;border:5px solid #2dd4bf;background:#fff;box-shadow:inset 0 0 0 4px #000}
 </style>
 </head>
 <body>
@@ -332,7 +342,7 @@ header .tabs,#btnScanTop{display:none!important}
       <div class="ctop-r">
         <button id="bAuto">Auto</button>
         <button id="bGrid" class="on">Garis</button>
-        <button id="bGal">Galeri</button>
+        <button id="bDone" class="on" hidden>Selesai</button>
       </div>
     </div>
     <div class="cam-flash" id="camFlash" role="group" aria-label="Pengaturan lampu flash kamera">
@@ -345,7 +355,12 @@ header .tabs,#btnScanTop{display:none!important}
     <div id="camFNote" class="cam-fnote" hidden></div>
   </div>
   <div class="cbot">
-    <button id="shut" aria-label="Ambil foto"></button>
+    <div id="camModes" class="cmodes"></div>
+    <div class="crow">
+      <button id="bAll" class="cside"><svg viewBox="0 0 24 24"><path d="M5 5h3v3H5zM11 5h3v3h-3zM17 5h3v3h-3zM5 11h3v3H5zM11 11h3v3h-3zM17 11h3v3h-3zM5 17h3v3H5zM11 17h3v3h-3zM17 17h3v3h-3z"/></svg>Semua Fitur</button>
+      <button id="shut" aria-label="Ambil foto"></button>
+      <button id="bGal" class="cside"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01"/></svg>Impor Gambar</button>
+    </div>
   </div>
 </div>
 <div class="ov" id="modal"><div class="md" id="mdBox"></div></div>
@@ -1125,6 +1140,7 @@ function startCamLoop(){
 function stopCamLoop(){ if (camRaf) cancelAnimationFrame(camRaf); camRaf = 0; camTarget = null; camDisp = null; camAlpha = 0; camStable = 0; camMiss = 0; camCand = null; camCandN = 0; camHintTx = ''; camBusy = false; }
 
 async function bukaKamera(){
+  const bd = $('#bDone'); bd.hidden = !pages.length; bd.textContent = 'Selesai (' + pages.length + ')';
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('#inGal').click();
   flashMode = 'off'; activeTorch = false; flashSup = null; lastFlashChk = 0; updateFlashUI();
   try {
@@ -1184,7 +1200,7 @@ function muatFoto(f){
 }
 function buatCur(c, lockedQuad){
   const q = lockedQuad || deteksiBatas(c);
-  cur = { src: c, corners: q.map(p => [p[0]*c.width, p[1]*c.height]), mode: 'persp', f: 'clear', b: 0, c: 26, sh: 74, rot: 0, sk: 0 };
+  cur = { src: c, corners: q.map(p => [p[0]*c.width, p[1]*c.height]), mode: 'persp', f: camBoard ? 'gray' : 'clear', stamp: camStamp, b: 0, c: 26, sh: 74, rot: 0, sk: 0 };
   editIdx = -1; bukaCrop();
 }
 
@@ -1339,6 +1355,7 @@ $('#cNext').onclick = async () => {
   let c = cur.corners;
   if ($('#cTrim').checked){ const cx = c.reduce((a,p)=>a+p[0],0)/4, cy = c.reduce((a,p)=>a+p[1],0)/4; c = c.map(p => [p[0]+(cx-p[0])*.015, p[1]+(cy-p[1])*.015]); }
   cur.warped = rapiTepiWarped(warp(cur.src, c));
+  if (cur.stamp) stempelWaktu(cur.warped);
   cur.rot = 0;
   cur.sk = deteksiKemiringan(cur.warped);
   const q = analisaKualitas(cur.warped.getContext('2d', { willReadFrequently: true }).getImageData(0,0,cur.warped.width,cur.warped.height).data, cur.warped.width, cur.warped.height);
@@ -1362,8 +1379,8 @@ $('#rotR').onclick = () => { cur.rot = (cur.rot+1)%4; preview(); };
 $('#eBack').onclick = bukaCrop;
 $('#eOk').onclick = () => {
   cur.th = process(cur.warped, cur, 320).toDataURL('image/jpeg', .78);
-  if (editIdx >= 0) pages[editIdx] = cur; else pages.push(cur);
-  cur = null; editIdx = -1; renderPages(); show('pages');
+  const wasEdit = editIdx >= 0; if (wasEdit) pages[editIdx] = cur; else pages.push(cur);
+  cur = null; editIdx = -1; renderPages(); show('pages'); if (camMulti && !wasEdit) bukaKamera();
 };
 
 /* ===== Ekspor & OCR Terstruktur ===== */
@@ -1573,10 +1590,24 @@ const IC = {
 };
 const svg = k => `<svg viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>`;
 let presetFmt = '';
+const MODES = [['Satu Halaman','pdf',{}], ['Banyak Halaman','pdf',{multi:1}], ['Ekstrak Teks','txt',{}], ['Ke Word','docx',{}], ['Ke Excel','xlsx',{}], ['Stempel Waktu','pdf',{stamp:1}], ['Papan Tulis','pdf',{board:1}], ['Scan Kode QR','qr',{}]], MI = { pdf:0, txt:2, docx:3, xlsx:4 };
+let camMulti = false, camStamp = false, camBoard = false;
+function setMode(k){
+  const m = MODES[k]; if (m[1] === 'qr'){ tutupKamera(); bukaQR(); return; }
+  presetFmt = m[1]; camMulti = !!m[2].multi; camStamp = !!m[2].stamp; camBoard = !!m[2].board;
+  const bs = $$('#camModes button'); bs.forEach((b, i) => b.classList.toggle('on', i === k));
+  if (bs[k] && bs[k].scrollIntoView) bs[k].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+}
+function stempelWaktu(cv){
+  const x = cv.getContext('2d'), s = Math.max(14, cv.width*.035), d = new Date(), p = n => String(n).padStart(2, '0'), hari = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][d.getDay()];
+  x.save(); x.fillStyle = 'rgba(15,23,42,.72)'; x.fillRect(s*.3, cv.height - s*3.5, s*9.2, s*3.2);
+  x.fillStyle = '#fff'; x.font = `700 ${s*1.5}px 'DM Sans',sans-serif`; x.fillText(p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()), s*.7, cv.height - s*1.95);
+  x.font = `500 ${s*.8}px 'DM Sans',sans-serif`; x.fillText(hari + ' | ' + p(d.getDate()) + '/' + p(d.getMonth()+1) + '/' + d.getFullYear(), s*.7, cv.height - s*.75); x.restore();
+}
 function jalanAlat(fmt, galeri){
-  presetFmt = fmt;
-  if (galeri){ pages = []; structuredOut = null; $('#judul').value = ''; $('#ocrPreview').hidden = true; $('#inGal').click(); }
-  else mulaiScan();
+  pages = []; structuredOut = null; $('#judul').value = ''; $('#ocrPreview').hidden = true;
+  if (galeri){ camMulti = camStamp = camBoard = false; presetFmt = fmt; $('#inGal').click(); }
+  else { setMode(MI[fmt] || 0); bukaKamera(); }
 }
 const ALAT = [
   { g:'Scan', i:[['Scan Dokumen','scan',() => jalanAlat('pdf')], ['Ekstrak Teks','text',() => jalanAlat('txt')], ['Scan Kode QR','qr',() => bukaQR()]] },
@@ -1593,7 +1624,11 @@ const tilesHtml = items => items.map(([n, ic], k) => `<button class="tile" data-
   $$('#agrid .tiles').forEach(el => bind(el, ALAT[+el.dataset.g].i));
   document.body.insertAdjacentHTML('beforeend', `<nav id="bnav"><button class="on" data-t="dash">${svg('home')}Beranda</button><button data-t="home">${svg('file')}File</button><button data-t="alat">${svg('tool')}Alat</button></nav><button id="fab" aria-label="Scan dokumen">${svg('cam')}</button>`);
   $$('#bnav button').forEach(b => b.onclick = () => show(b.dataset.t));
-  $('#fab').onclick = () => jalanAlat('pdf'); $('#dAll').onclick = () => show('home');
+  $('#fab').onclick = () => jalanAlat('pdf');
+  $('#camModes').innerHTML = MODES.map((m, i) => `<button data-i="${i}">${m[0]}</button>`).join('');
+  $('#camModes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(+b.dataset.i); };
+  $('#bAll').onclick = () => { tutupKamera(); show('alat'); };
+  $('#bDone').onclick = () => { tutupKamera(); show('pages'); }; $('#dAll').onclick = () => show('home');
 })();
 function renderTerkini(){
   const el = $('#recent'), r = daftar.slice(0, 5); if (!el) return;

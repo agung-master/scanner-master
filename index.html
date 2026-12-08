@@ -8,7 +8,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbwWBvicK8qnRDlkZ8yytRz8GhSmgJC_GcyG6nz1Y2JlZSCOHjLc1nGDpaWFFb5bsKc8/exec';
+const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbzn4Vm7st4iTf76Xz3hMT6yIByLguFqkYclCaZ1EHSNAu0L6GURWvLG4hBKYnO1xSBU/exec';
 (function(){
   if (window.google && window.google.script && window.google.script.run) return;
   const url = String(URL_CODE_GS || '').trim();
@@ -159,6 +159,27 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
   .act button:not(.p){flex:1 1 auto}
   .card{padding:16px}
 }
+:root{--pri:#0f9d8a;--ptx:#fff;--acc:#0f9d8a;--asoft:#d9f5ef}
+@media(prefers-color-scheme:dark){:root{--pri:#2dd4bf;--ptx:#04201c;--acc:#2dd4bf;--asoft:#0b3b36}}
+header .tabs,#btnScanTop{display:none!important}
+.screen{padding-bottom:132px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px;margin:20px 0 26px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:8px;border:0;background:none;padding:4px 0;min-height:0;font:600 12px/1.25 'DM Sans',sans-serif;color:var(--ink);text-align:center;white-space:normal}
+.tile:hover:not(:disabled){background:none}
+.tile .ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--asoft);color:var(--acc)}
+.tile svg,#bnav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sec{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.lnk{border:0;background:none;color:var(--mut);padding:6px 0;min-height:0;font-size:13px}
+.lnk:hover:not(:disabled){background:none;color:var(--acc)}
+#agrid h2{font-size:15px;margin:22px 0 4px}
+#agrid .tiles{margin:12px 0 0}
+#bnav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:var(--sf);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom,0px)}
+#bnav button{flex:1;flex-direction:column;gap:2px;border:0;border-radius:0;background:none;color:var(--mut);min-height:58px;font-size:11.5px}
+#bnav button:hover:not(:disabled){background:none}
+#bnav button.on{color:var(--acc)}
+#fab{position:fixed;right:18px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:31;width:58px;height:58px;border-radius:50%;padding:0;background:var(--pri);color:var(--ptx);border:0;box-shadow:0 8px 22px rgba(15,157,138,.45)}
+#fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:900px){.tiles{max-width:560px}}
 </style>
 </head>
 <body>
@@ -172,8 +193,18 @@ table.tbl input:focus{border-color:var(--acc);background:var(--sf)}
 </div></header>
 
 <main class="wrap">
-<!-- BERANDA -->
-<section class="screen on" id="home">
+<section class="screen on" id="dash">
+  <div class="hello"><h1>Pindai</h1><p class="lead" style="margin:4px 0 0">Pindai, ubah, dan simpan dokumen ke Google Drive.</p></div>
+  <div class="tiles" id="dgrid"></div>
+  <div class="sec"><h2>Terkini</h2><button class="lnk" id="dAll">Lihat Semua</button></div>
+  <div class="list" id="recent" style="grid-template-columns:1fr"></div>
+</section>
+<section class="screen" id="alat">
+  <h1 style="margin-bottom:6px">Alat</h1>
+  <div id="agrid"></div>
+</section>
+<!-- FILE -->
+<section class="screen" id="home">
   <h1>Arsip & Analitik Dokumen</h1>
   <p class="lead">Hasil scan tersimpan di Google Drive dengan pembersihan bayangan, penghapusan silau, dan ekstraksi data terstruktur.</p>
   <div class="kpis" id="kpis"></div>
@@ -347,8 +378,7 @@ const WARNA = { PDF:'#b91c1c', Word:'#1d4ed8', Excel:'#15803d', JPEG:'#b45309', 
 
 function show(id){
   $$('.screen').forEach(e => e.classList.toggle('on', e.id === id));
-  const tab = id === 'home' || id === 'kompres'; $('#tabs').hidden = !tab;
-  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === id));
+  const tab = ['dash','home','alat','kompres'].includes(id), nv = $('#bnav'); if (nv){ nv.hidden = !tab; $('#fab').hidden = !tab; $$('#bnav button').forEach(b => b.classList.toggle('on', b.dataset.t === (id === 'kompres' ? 'alat' : id))); }
   window.scrollTo(0, 0);
 }
 function toast(t){ const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 4000); }
@@ -360,7 +390,7 @@ $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
 /* ===== Beranda ===== */
 function muatDaftar(){
   $('#list').innerHTML = '<div class="empty">Memuat dokumen...</div>';
-  google.script.run.withSuccessHandler(d => { daftar = d || []; renderDaftar(); })
+  google.script.run.withSuccessHandler(d => { daftar = d || []; renderDaftar(); renderTerkini(); })
     .withFailureHandler(e => { $('#list').innerHTML = '<div class="empty">Gagal memuat: ' + esc(e.message) + '</div>'; })
     .getDaftar();
 }
@@ -1338,6 +1368,7 @@ $('#eOk').onclick = () => {
 
 /* ===== Ekspor & OCR Terstruktur ===== */
 function renderPages(){
+  if (presetFmt){ $('#oFmt').value = presetFmt; presetFmt = ''; }
   $('#pCount').textContent = '(' + pages.length + ')';
   $('#grid').innerHTML = pages.map((p, i) => `<div class="pg"><img src="${p.th}" alt="Hal ${i+1}" data-ed="${i}"><em>${i+1}</em><div><button data-ed="${i}">Edit</button><button class="d" data-del="${i}">Hapus</button></div></div>`).join('');
 }
@@ -1531,6 +1562,66 @@ $('#kClr').onclick = () => { kfiles = []; renderK(); };
 $('#kZip').onclick = async () => { const sel = kfiles.filter(x => x.out); if (!sel.length) return; await lib('zip'); const z = new JSZip(); sel.forEach(x => z.file(x.file.name, x.out)); unduhBlob(await z.generateAsync({ type: 'blob' }), 'hasil-kompres.zip'); };
 
 $$('#tabs button').forEach(b => b.onclick = () => show(b.dataset.t));
+/* ===== Shell aplikasi: navigasi bawah, beranda, alat, pemindai QR ===== */
+const IC = {
+  scan:'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16',
+  text:'M5 6h14M12 6v13M9 19h6', qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',
+  image:'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01', word:'M6 3h9l4 4v14H6zM9 11l1.5 6 1.5-4.5 1.5 4.5 1.5-6',
+  excel:'M6 3h9l4 4v14H6zM9 11l6 6M15 11l-6 6', zip:'M12 3v10M8 9l4 4 4-4M5 17v3h14v-3',
+  home:'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', file:'M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z',
+  tool:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7', cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'
+};
+const svg = k => `<svg viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>`;
+let presetFmt = '';
+function jalanAlat(fmt, galeri){
+  presetFmt = fmt;
+  if (galeri){ pages = []; structuredOut = null; $('#judul').value = ''; $('#ocrPreview').hidden = true; $('#inGal').click(); }
+  else mulaiScan();
+}
+const ALAT = [
+  { g:'Scan', i:[['Scan Dokumen','scan',() => jalanAlat('pdf')], ['Ekstrak Teks','text',() => jalanAlat('txt')], ['Scan Kode QR','qr',() => bukaQR()]] },
+  { g:'Impor', i:[['Impor Gambar','image',() => jalanAlat('pdf', true)]] },
+  { g:'Konversi', i:[['Ke Word','word',() => jalanAlat('docx')], ['Ke Excel','excel',() => jalanAlat('xlsx')]] },
+  { g:'Utilitas', i:[['Kompres File','zip',() => show('kompres')]] }
+];
+const tilesHtml = items => items.map(([n, ic], k) => `<button class="tile" data-k="${k}"><span class="ic">${svg(ic)}</span>${n}</button>`).join('');
+(function(){
+  const flat = ALAT.reduce((a, g) => a.concat(g.i), []), quick = ['Scan Dokumen','Impor Gambar','Ekstrak Teks','Scan Kode QR','Ke Word','Ke Excel','Kompres File'].map(n => flat.find(x => x[0] === n));
+  const bind = (el, list) => el.onclick = e => { const b = e.target.closest('.tile'); if (b) list[+b.dataset.k][2](); };
+  $('#dgrid').innerHTML = tilesHtml(quick); bind($('#dgrid'), quick);
+  $('#agrid').innerHTML = ALAT.map((g, gi) => `<h2>${g.g}</h2><div class="tiles" data-g="${gi}">${tilesHtml(g.i)}</div>`).join('');
+  $$('#agrid .tiles').forEach(el => bind(el, ALAT[+el.dataset.g].i));
+  document.body.insertAdjacentHTML('beforeend', `<nav id="bnav"><button class="on" data-t="dash">${svg('home')}Beranda</button><button data-t="home">${svg('file')}File</button><button data-t="alat">${svg('tool')}Alat</button></nav><button id="fab" aria-label="Scan dokumen">${svg('cam')}</button>`);
+  $$('#bnav button').forEach(b => b.onclick = () => show(b.dataset.t));
+  $('#fab').onclick = () => jalanAlat('pdf'); $('#dAll').onclick = () => show('home');
+})();
+function renderTerkini(){
+  const el = $('#recent'), r = daftar.slice(0, 5); if (!el) return;
+  el.innerHTML = r.length ? r.map(d => `<a class="doc" href="${esc(d.url)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><div class="bdg" style="background:${WARNA[d.format] || '#475569'}">${esc(String(d.format || '').slice(0, 4))}</div><div class="in"><b>${esc(d.judul)}</b><span class="sub">${esc(d.tanggal)} · ${esc(d.halaman)} hal</span></div></a>`).join('') : '<div class="empty">Belum ada dokumen. Ketuk tombol kamera untuk memindai.</div>';
+}
+/* ===== Pemindai Kode QR ===== */
+let qrStream = null, qrRaf = 0;
+function stopQR(){ cancelAnimationFrame(qrRaf); qrRaf = 0; if (qrStream){ qrStream.getTracks().forEach(t => t.stop()); qrStream = null; } }
+const _closeM = closeModal; closeModal = function(){ stopQR(); _closeM(); };
+async function bukaQR(){
+  if (!('BarcodeDetector' in window)){ toast('Browser ini belum mendukung pemindai QR. Gunakan Chrome terbaru.'); return; }
+  modal('<h2>Scan Kode QR</h2><video id="qrV" playsinline muted autoplay style="width:100%;max-height:50vh;margin-top:12px;border-radius:12px;background:#000"></video><div id="qrR" class="warn" hidden></div><div class="row"><button id="qrX">Tutup</button></div>', m => { m.querySelector('#qrX').onclick = closeModal; });
+  try {
+    qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    const v = $('#qrV'); v.srcObject = qrStream; await v.play();
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    const loop = async () => { if (!qrStream) return; try { const r = await det.detect(v); if (r.length){ hasilQR(r[0].rawValue); return; } } catch (e) {} qrRaf = requestAnimationFrame(loop); };
+    loop();
+  } catch (e) { closeModal(); toast('Kamera tidak dapat diakses.'); }
+}
+function hasilQR(t){
+  stopQR(); const el = $('#qrR'); if (!el) return; el.hidden = false;
+  el.innerHTML = '<b>Hasil:</b><br><span style="overflow-wrap:anywhere">' + esc(t) + '</span><div class="row"><button id="qrC">Salin</button>' + (/^https?:\/\//i.test(t) ? '<button class="p" id="qrO">Buka</button>' : '') + '</div>';
+  $('#qrC').onclick = () => navigator.clipboard.writeText(t).then(() => toast('Tersalin'), () => toast('Gagal menyalin'));
+  const o = $('#qrO'); if (o) o.onclick = () => window.open(t, '_blank', 'noopener');
+}
+
+
 muatDaftar();
 </script>
 </body>

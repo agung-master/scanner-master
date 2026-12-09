@@ -8,7 +8,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbxidiW2ksY6ZFtsLohe1F-c9vkz2e2xVdwp0YT77R-11toqUcX92ITu6eIJ62uSLEQu/exec';
+const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbw-8HPwD89Yu9I4LcQVJDP_evz3Treqrpw3oWynaCb75_aKQ8lpXqyLochNclOT6WKr/exec';
 (function(){
   if (window.google && window.google.script && window.google.script.run) return;
   const url = String(URL_CODE_GS || '').trim();
@@ -190,6 +190,14 @@ header .tabs,#btnScanTop{display:none!important}
 .cside:hover:not(:disabled){background:none}
 .cside svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #shut{width:78px;height:78px;border:5px solid #2dd4bf;background:#fff;box-shadow:inset 0 0 0 4px #000}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.bar select{width:auto;min-height:36px;padding:6px 10px;font-size:12.5px}
+.th{position:relative;width:54px;height:72px;flex:none}
+.th .bdg{position:absolute;inset:0;width:100%;height:100%;border-radius:8px}
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:8px;border:1px solid var(--ln);background:var(--sf)}
+.star{background:none;border:0;min-height:0;padding:2px 4px;font-size:20px;line-height:1;color:var(--mut);flex:none}
+.star:hover:not(:disabled){background:none}.star.on{color:#f59e0b}
+.doc.sel{outline:2px solid var(--acc);outline-offset:-2px}
 </style>
 </head>
 <body>
@@ -219,8 +227,10 @@ header .tabs,#btnScanTop{display:none!important}
   <p class="lead">Hasil scan tersimpan di Google Drive dengan pembersihan bayangan, penghapusan silau, dan ekstraksi data terstruktur.</p>
   <div class="kpis" id="kpis"></div>
   <div class="tools">
-    <input type="search" id="cari" placeholder="Cari judul, kategori, atau entitas...">
+    <input type="search" id="cari" placeholder="Cari judul, kategori, atau ringkasan...">
     <div class="chips" id="fchips"></div>
+    <div class="bar"><select id="urut" aria-label="Urutkan"><option value="baru">Terbaru</option><option value="lama">Terlama</option><option value="nama">Nama A–Z</option><option value="ukuran">Ukuran terbesar</option></select><button class="chip" id="bFav">★ Favorit</button><button class="chip" id="bPilih">Pilih</button></div>
+    <div class="bar" id="batch" hidden><b id="bN">0 dipilih</b><button class="chip" id="bAll2">Pilih semua</button><button class="chip" id="bDel" style="color:var(--err,#dc2626)">Hapus</button><button class="chip" id="bX">Batal</button></div>
   </div>
   <div class="list" id="list"></div>
 </section>
@@ -417,6 +427,16 @@ function muatDaftar(){
     .withFailureHandler(e => { $('#list').innerHTML = '<div class="empty">Gagal memuat: ' + esc(e.message) + '</div>'; })
     .getDaftar();
 }
+let favSet = new Set(), onlyFav = false, selMode = false, selSet = new Set();
+try { favSet = new Set(JSON.parse(localStorage.getItem('pindai_fav') || '[]')); } catch (e) {}
+const simpanFav = () => { try { localStorage.setItem('pindai_fav', JSON.stringify([...favSet])); } catch (e) {} };
+const gsCall = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+function arrDaftar(){
+  const q = $('#cari').value.toLowerCase(), u = $('#urut').value;
+  const arr = daftar.map((d, i) => ({ d, i })).filter(({ d }) => (!filterF || d.format === filterF) && (!onlyFav || favSet.has(d.id)) && [d.judul, d.kategori, d.ringkasan, d.entitas].some(v => String(v || '').toLowerCase().includes(q)));
+  arr.sort((x, y) => u === 'lama' ? y.i - x.i : u === 'nama' ? String(x.d.judul).localeCompare(String(y.d.judul), 'id') : u === 'ukuran' ? (Number(y.d.ukuran) || 0) - (Number(x.d.ukuran) || 0) : x.i - y.i);
+  return arr;
+}
 function renderDaftar(){
   const total = daftar.length;
   const avgSkor = total ? Math.round(daftar.reduce((s, d) => s + (Number(d.skorKualitas) || 85), 0) / total) : 0;
@@ -429,26 +449,46 @@ function renderDaftar(){
     <div class="kpi"><div class="sub">Total Ukuran</div><div class="val">${totalKB >= 1024 ? (totalKB/1024).toFixed(1)+' MB' : totalKB+' KB'}</div></div>`;
   const fm = [...new Set(daftar.map(d => d.format))];
   $('#fchips').innerHTML = fm.length > 1 ? ['', ...fm].map(f => `<button class="chip ${f === filterF ? 'on' : ''}" data-f="${esc(f)}">${f ? esc(f) : 'Semua'}</button>`).join('') : '';
-  const q = $('#cari').value.toLowerCase();
-  const arr = daftar.filter(d => (!filterF || d.format === filterF) && (String(d.judul).toLowerCase().includes(q) || String(d.kategori || '').toLowerCase().includes(q)));
-  if (!arr.length){ $('#list').innerHTML = '<div class="empty">Belum ada dokumen yang cocok.</div>'; return; }
-  $('#list').innerHTML = arr.map(d => `<div class="doc"><div class="bdg" style="background:${WARNA[d.format] || '#475569'}">${esc(String(d.format).slice(0,4).toUpperCase())}</div>
+  $('#bFav').classList.toggle('on', onlyFav); $('#bPilih').classList.toggle('on', selMode); $('#batch').hidden = !selMode; $('#bN').textContent = selSet.size + ' dipilih';
+  const arr = arrDaftar();
+  if (!arr.length){ $('#list').innerHTML = '<div class="empty">' + (onlyFav ? 'Belum ada dokumen favorit.' : 'Belum ada dokumen yang cocok.') + '</div>'; return; }
+  $('#list').innerHTML = arr.map(({ d }) => `<div class="doc ${selSet.has(d.id) ? 'sel' : ''}" data-id="${esc(d.id)}"><div class="th"><div class="bdg" style="background:${WARNA[d.format] || '#475569'}">${esc(String(d.format).slice(0,4).toUpperCase())}</div>${d.fileId ? `<img loading="lazy" alt="" src="https://drive.google.com/thumbnail?id=${encodeURIComponent(d.fileId)}&sz=w160" onerror="this.remove()">` : ''}</div>
     <div class="in"><b>${esc(d.judul)}</b>
     <div class="sub">${esc(d.kategori || d.format)} · ${esc(d.tanggal)} · ${esc(d.halaman)} hal · ${esc(d.ukuran)} KB · Skor ${esc(d.skorKualitas || 85)}/100</div>
     ${d.ringkasan ? `<div class="sub" style="margin-top:4px">${esc(d.ringkasan.slice(0,110))}</div>` : ''}
     <div class="act">
       <button class="p" data-a="buka" data-id="${esc(d.id)}">Buka Drive</button>
+      <button data-a="bagi" data-id="${esc(d.id)}">Bagikan</button>
       ${d.hasStructuredData ? `<button data-a="detail" data-id="${esc(d.id)}">Analitik Terstruktur</button>` : ''}
       <button data-a="nama" data-id="${esc(d.id)}">Ubah Nama</button>
       <button class="d" data-a="hapus" data-id="${esc(d.id)}">Hapus</button>
-    </div></div></div>`).join('');
+    </div></div><button class="star ${favSet.has(d.id) ? 'on' : ''}" data-a="star" data-id="${esc(d.id)}" aria-label="Favorit">${favSet.has(d.id) ? '★' : '☆'}</button></div>`).join('');
 }
+$('#urut').onchange = renderDaftar;
+$('#bFav').onclick = () => { onlyFav = !onlyFav; renderDaftar(); };
+$('#bPilih').onclick = () => { selMode = !selMode; selSet.clear(); renderDaftar(); };
+$('#bX').onclick = () => { selMode = false; selSet.clear(); renderDaftar(); };
+$('#bAll2').onclick = () => { const ids = arrDaftar().map(x => x.d.id); if (selSet.size === ids.length) selSet.clear(); else ids.forEach(i => selSet.add(i)); renderDaftar(); };
+$('#bDel').onclick = () => {
+  if (!selSet.size){ toast('Pilih dokumen terlebih dahulu.'); return; }
+  modal(`<h2>Hapus ${selSet.size} dokumen?</h2><p class="sub" style="margin:8px 0 14px">Dipindahkan ke tempat sampah Drive.</p><div class="row"><button id="mNo">Batal</button><button class="p" id="mOk">Hapus</button></div>`, m => {
+    m.querySelector('#mNo').onclick = closeModal;
+    m.querySelector('#mOk').onclick = async () => {
+      const ids = [...selSet]; closeModal(); loading(true, 'Menghapus...'); let gagal = 0;
+      for (const id of ids){ try { await gsCall('hapusDokumen', id); favSet.delete(id); } catch (e) { gagal++; } }
+      simpanFav(); loading(false); selSet.clear(); selMode = false; muatDaftar(); if (gagal) toast(gagal + ' dokumen gagal dihapus.');
+    };
+  });
+};
 $('#cari').oninput = renderDaftar;
 $('#fchips').onclick = e => { const b = e.target.closest('button'); if (b){ filterF = b.dataset.f; renderDaftar(); } };
 $('#list').onclick = e => {
+  if (selMode){ const c = e.target.closest('.doc'); if (c){ const id = c.dataset.id; if (selSet.has(id)) selSet.delete(id); else selSet.add(id); renderDaftar(); } return; }
   const b = e.target.closest('button'); if (!b) return;
   const d = daftar.find(x => x.id === b.dataset.id); if (!d) return;
   if (b.dataset.a === 'buka') window.open(d.url, '_blank');
+  if (b.dataset.a === 'star'){ if (favSet.has(d.id)) favSet.delete(d.id); else favSet.add(d.id); simpanFav(); renderDaftar(); }
+  if (b.dataset.a === 'bagi'){ if (navigator.share) navigator.share({ title: d.judul, url: d.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(d.url).then(() => toast('Tautan disalin'), () => toast('Gagal menyalin tautan')); else toast(d.url); }
   if (b.dataset.a === 'detail'){
     loading(true, 'Memuat data terstruktur...');
     google.script.run.withSuccessHandler(res => { loading(false); bukaDetail(res); })
@@ -467,7 +507,10 @@ $('#list').onclick = e => {
 };
 
 /* ===== Analitik Terstruktur ===== */
+let activeDetailId = null;
 function bukaDetail(res){
+  activeDetailId = res.id;
+  if (!$('#dSave')){ $('#dAddRow').insertAdjacentHTML('afterend', '<button id="dSave" class="p">Simpan Perubahan</button>'); $('#dSave').onclick = simpanDetail; }
   activeDetail = res.structuredData || { title: res.judul, headers: ['Baris', 'Isi'], rows: [] };
   $('#dTitle').textContent = activeDetail.title || res.judul;
   $('#dMeta').textContent = (res.kategori || 'Dokumen') + ' · Skor Kualitas ' + (res.skorKualitas || 85) + '/100';
@@ -498,6 +541,10 @@ $('#dAddRow').onclick = () => {
   const vals = {}; activeDetail.headers.forEach((h, i) => vals[h] = i === 0 ? String(activeDetail.rows.length + 1) : '');
   activeDetail.rows.push({ id: 'r-' + Date.now(), values: vals }); renderDetailTable();
 };
+function simpanDetail(){
+  if (!activeDetail || !activeDetailId) return; loading(true, 'Menyimpan perubahan...');
+  google.script.run.withSuccessHandler(() => { loading(false); toast('Perubahan tersimpan.'); muatDaftar(); }).withFailureHandler(er => { loading(false); toast('Gagal menyimpan: ' + er.message); }).perbaruiAnalisis(activeDetailId, { structuredData: activeDetail });
+}
 $('#dBack').onclick = () => show('home');
 $('#dCsv').onclick = () => {
   if (!activeDetail) return;
@@ -1558,6 +1605,7 @@ async function bangunFile(){
 function unduhBlob(b, nama){ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nama; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
 $('#pDl').onclick = async () => { try { loading(true, 'Menyiapkan file...'); const r = await bangunFile(); unduhBlob(r.blob, r.judul + '.' + r.ext); loading(false); } catch (e){ loading(false); toast(e.message); } };
 $('#pSave').onclick = async () => {
+  if ($('#load').classList.contains('on') || !pages.length) return;
   try {
     if (!structuredOut){
       loading(true, 'Mengekstrak teks & struktur dokumen...');
@@ -1667,6 +1715,7 @@ async function bukaQR(){
   modal('<h2>Scan Kode QR</h2><video id="qrV" playsinline muted autoplay style="width:100%;max-height:50vh;margin-top:12px;border-radius:12px;background:#000"></video><div id="qrR" class="warn" hidden></div><div class="row"><button id="qrX">Tutup</button></div>', m => { m.querySelector('#qrX').onclick = closeModal; });
   try {
     qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    if (!$('#qrV')){ stopQR(); return; }
     const v = $('#qrV'); v.srcObject = qrStream; await v.play();
     const det = new BarcodeDetector({ formats: ['qr_code'] });
     const loop = async () => { if (!qrStream) return; try { const r = await det.detect(v); if (r.length){ hasilQR(r[0].rawValue); return; } } catch (e) {} qrRaf = requestAnimationFrame(loop); };

@@ -8,7 +8,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbwsugqAs_GzGqqguGLnM8yL9gOoMFZtvACiCiIDPRqks-1xuyLWoQ9qKT4SwdXbMg_2/exec';
+const URL_CODE_GS = 'https://script.google.com/macros/s/AKfycbxidiW2ksY6ZFtsLohe1F-c9vkz2e2xVdwp0YT77R-11toqUcX92ITu6eIJ62uSLEQu/exec';
 (function(){
   if (window.google && window.google.script && window.google.script.run) return;
   const url = String(URL_CODE_GS || '').trim();
@@ -299,7 +299,7 @@ header .tabs,#btnScanTop{display:none!important}
       <input type="text" id="judul" maxlength="100" placeholder="Kosongkan untuk otomatis: Scan tanggal & jam" style="margin-top:6px">
       <div class="row" style="margin-top:12px"><button id="pOcr">Ekstrak Teks & Struktur (OCR)</button></div>
       <div class="row"><button id="pTr">Terjemahkan</button><button id="pWm">Tanda Air</button></div>
-      <div class="row"><button id="pAi">Asisten AI</button><button id="pPrint">Cetak</button></div>
+      <div class="row"><button id="pPrint">Cetak</button></div>
       <div id="ocrPreview" class="warn" hidden></div>
       <label class="sl">Format File</label>
       <select id="oFmt" style="margin-top:6px">
@@ -647,7 +647,10 @@ function mulaiScan(){
   });
 }
 $('#btnScanTop').onclick = mulaiScan;
-$('#pAdd').onclick = () => $('#inGal').click();
+$('#pAdd').onclick = () => modal('<h2>Tambah Halaman</h2><p class="sub" style="margin:6px 0 14px">Ambil dengan kamera atau pilih foto dari galeri.</p><div class="row"><button id="tCam" class="p">Kamera</button><button id="tGal">Galeri</button></div>', m => {
+  m.querySelector('#tCam').onclick = () => { closeModal(); bukaKamera(); };
+  m.querySelector('#tGal').onclick = () => { closeModal(); $('#inGal').click(); };
+});
 $('#inGal').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) muatFoto(f); };
 $('#bGrid').onclick = () => { camGrid = !camGrid; $('#bGrid').classList.toggle('on', camGrid); };
 
@@ -1604,7 +1607,7 @@ Object.assign(IC, {
   book:'M4 5h7a1 1 0 0 1 1 1v13a2 2 0 0 0-2-2H4zM20 5h-7a1 1 0 0 0-1 1v13a2 2 0 0 1 2-2h6z', user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20a7 7 0 0 1 14 0',
   stamp:'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', drop:'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z', merge:'M7 4v6a5 5 0 0 0 5 5h5M17 12l3 3-3 3M17 4v6',
   trans:'M4 6h9M8 4v2M6 6c0 4 3 7 6 8M12 6c0 3-3 6-7 8M14 20l4-9 4 9M15.5 17h5', magic:'M5 19L19 5M14 5l1.5 3L19 9.5 15.5 11 14 14l-1.5-3L9 9.5 12.5 8z',
-  restore:'M4 12a8 8 0 1 0 3-6.2M4 4v4h4', sort:'M8 4v16M4 16l4 4 4-4M16 20V4M12 8l4-4 4 4', print:'M7 8V4h10v4M7 17H4v-7h16v7h-3M7 14h10v6H7z', count:'M4 6h4v4H4zM12 4h4v4h-4zM10 14h4v4h-4zM18 11h2v2h-2z', sigma:'M18 5H7l6 7-6 7h11', ai:'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z', quiz:'M9 9a3 3 0 1 1 4 2.8c-.8.4-1 1-1 2M12 17h.01M4 4h16v16H4z'
+  restore:'M4 12a8 8 0 1 0 3-6.2M4 4v4h4', sort:'M8 4v16M4 16l4 4 4-4M16 20V4M12 8l4-4 4 4', print:'M7 8V4h10v4M7 17H4v-7h16v7h-3M7 14h10v6H7z', count:'M4 6h4v4H4zM12 4h4v4h-4zM10 14h4v4h-4zM18 11h2v2h-2z'
 });
 const svg = k => `<svg viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>`;
 let presetFmt = '';
@@ -1633,8 +1636,7 @@ const ALAT = [
   { g:'Impor', i:[['Impor Gambar','image',() => jalanAlat('pdf', true)], ['Impor File','file',() => pilihFile(true)]] },
   { g:'Konversi', i:[['Ke Word','word',() => jalanAlat('docx')], ['Ke Excel','excel',() => jalanAlat('xlsx')], ['Terjemahkan','trans',() => mulaiDengan('Setelah scan, ketuk Terjemahkan di halaman ekspor.')]] },
   { g:'Edit', i:[['Tanda Tangani','pen',() => mulaiDengan('Setelah scan, ketuk TTD pada halaman.')], ['Tanda Air','drop',() => mulaiDengan('Setelah scan, ketuk Tanda Air di halaman ekspor.')], ['Hapus Cerdas','magic',() => mulaiDengan('Setelah memotong, gunakan Hapus Tinta Warna.')], ['Pulihkan Foto','restore',() => mulaiDengan('Setelah memotong, gunakan Pulihkan Foto.')], ['Gabungkan File','merge',() => pilihFile(true, 'Pilih beberapa file sekaligus.')], ['Urutkan Halaman','sort',() => pilihFile(true, 'Geser halaman dengan tombol panah.')], ['Kunci PDF','lock',() => mulaiDengan('Isi Kata Sandi PDF di halaman ekspor.')]] },
-  { g:'Utilitas', i:[['Kompres File','zip',() => show('kompres')], ['CountCam','count',() => $('#inCount').click()], ['Cetak','print',() => pilihFile(true, 'Pilih PDF atau gambar, lalu ketuk Cetak.')]] },
-  { g:'Asisten AI', i:[['Rumus','sigma',() => { aiPre = 'rumus'; mulaiDengan('Setelah scan, ketuk Asisten AI di halaman ekspor.'); }], ['Solver AI','ai',() => { aiPre = 'solver'; mulaiDengan('Setelah scan, ketuk Asisten AI di halaman ekspor.'); }], ['Set Pertanyaan','quiz',() => { aiPre = 'soal'; mulaiDengan('Setelah scan, ketuk Asisten AI di halaman ekspor.'); }]] }
+  { g:'Utilitas', i:[['Kompres File','zip',() => show('kompres')], ['CountCam','count',() => $('#inCount').click()], ['Cetak','print',() => pilihFile(true, 'Pilih PDF atau gambar, lalu ketuk Cetak.')]] }
 ];
 const tilesHtml = items => items.map(([n, ic], k) => `<button class="tile" data-k="${k}"><span class="ic">${svg(ic)}</span>${n}</button>`).join('');
 (function(){
@@ -1754,6 +1756,7 @@ $('#eOk').onclick = () => {
     if (idN === 1){ renderPages(); show('pages'); toast('Sekarang foto sisi belakang kartu.'); bukaKamera(); return; }
     gabungKartu(); idN = 0;
   }
+  if (!wasEdit && (c0.pas || c0.book || c0.id)){ camPas = camBook = camId = false; idN = 0; $$('#camModes button').forEach((b, i) => b.classList.toggle('on', i === 0)); presetFmt = presetFmt || 'pdf'; }
   renderPages(); show('pages'); if (camMulti && !wasEdit) bukaKamera();
 };
 function olahPiksel(fn){
@@ -1820,7 +1823,7 @@ function terjemahkan(){
 }
 $('#pTr').onclick = terjemahkan;
 
-/* ===== CountCam, Cetak, Asisten AI (Rumus, Solver, Set Pertanyaan) ===== */
+/* ===== CountCam dan Cetak ===== */
 function hitungObjek(cv, thr, minA, terang){
   const k = Math.min(1, 360/Math.max(cv.width, cv.height)), w = Math.max(16, Math.round(cv.width*k)), h = Math.max(16, Math.round(cv.height*k)), t = document.createElement('canvas'); t.width = w; t.height = h;
   const x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(cv, 0, 0, w, h);
@@ -1870,22 +1873,6 @@ function cetakHalaman(){
   }, 30);
 }
 $('#pPrint').onclick = cetakHalaman;
-let aiPre = 'solver';
-function bukaAI(){
-  if (!pages.length){ toast('Tambahkan halaman terlebih dahulu.'); return; }
-  modal('<h2>Asisten AI</h2><select id="aiJ" style="margin-top:10px"><option value="rumus">Rumus: ubah ke LaTeX dan hitung</option><option value="solver">Solver: jawab soal dengan langkah</option><option value="soal">Set Pertanyaan: buat soal latihan</option></select><p class="sub" style="margin-top:8px">Maksimal 3 halaman pertama dikirim ke layanan AI.</p><div class="row"><button id="aiX">Tutup</button><button class="p" id="aiGo">Jalankan</button></div><div id="aiR" class="warn" hidden style="white-space:pre-wrap;max-height:40vh;overflow:auto"></div><div class="row" id="aiC" hidden><button id="aiCp">Salin hasil</button></div>', m => {
-    m.querySelector('#aiJ').value = aiPre; m.querySelector('#aiX').onclick = closeModal;
-    m.querySelector('#aiGo').onclick = () => {
-      const jenis = m.querySelector('#aiJ').value, images = pages.slice(0, 3).map(p => process(p.warped, p, 1400).toDataURL('image/jpeg', .82).split(',')[1]);
-      loading(true, 'AI sedang menganalisis...');
-      google.script.run.withSuccessHandler(r => {
-        loading(false); const el = m.querySelector('#aiR'); el.hidden = false; el.textContent = r && r.teks || 'Tidak ada hasil.'; m.querySelector('#aiC').hidden = false;
-        m.querySelector('#aiCp').onclick = () => navigator.clipboard.writeText(el.textContent).then(() => toast('Tersalin'), () => toast('Gagal menyalin'));
-      }).withFailureHandler(e => { loading(false); toast(e.message); }).tanyaAI({ jenis, images });
-    };
-  });
-}
-$('#pAi').onclick = bukaAI;
 
 </script>
 </body>
